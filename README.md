@@ -28,15 +28,15 @@ Cork started as a vanilla JavaScript DOM-manipulation project and was migrated i
 - **Input validation** — standardized USD price formatting and sanitized text input to prevent XSS.
 - **Responsive layout** — CSS Grid layout that adapts across desktop and mobile.
 
-## Performance (Metrics measured with npm and Chrome DevTools)
+## Build Output
+
+Measured from `npm run build` (Vite production build):
 
 | Metric | Value |
 |---|---|
-| First Contentful Paint | ~0.4s |
-| Largest Contentful Paint | ~0.9s |
-| Real-time update latency | ~100ms (Firestore `onSnapshot`) |
-| Client-side search time | <10ms |
-| Gzipped bundle size | ~208.65 KB (React + Firebase SDK) |
+| Modules transformed | 33 |
+| Build time | ~358 ms |
+| Gzipped bundle size | ~209 KB (app + React vendor chunk + Firebase SDK) |
 
 ## Local Setup
 
