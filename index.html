@@ -2,13 +2,38 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cork: Real-Time Community Board</title>
+    <meta
+      name="description"
+      content="A real-time community bulletin board. Pin item listings as polaroids that update live for everyone. Built with React, TypeScript, and Firebase."
+    />
+    <meta name="theme-color" content="#d8dcdb" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Cork: Real-Time Community Board" />
+    <meta
+      property="og:description"
+      content="Pin item listings as polaroids that update live for everyone."
+    />
+    <meta property="og:url" content="https://zeqlous.github.io/Cork/" />
+    <meta property="og:image" content="https://zeqlous.github.io/Cork/screenshot.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+
     <link rel="preconnect" href="https://images.weserv.nl" />
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
-    <title>Cork</title>
   </head>
-  <body class="theme-darkroom">
+  <body>
+    <script>
+      // Apply the saved theme before first paint so there's no flash of the default theme.
+      // Keep in sync with src/lib/theme.ts.
+      try {
+        var t = localStorage.getItem("cork_theme");
+        if (t === "theme-cyber" || t === "theme-darkroom") document.body.classList.add(t);
+      } catch (e) {}
+    </script>
+    <noscript>Cork needs JavaScript enabled to load the board.</noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

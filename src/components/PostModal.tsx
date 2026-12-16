@@ -1,167 +1,161 @@
 import React, { useState } from "react";
-import { addDoc, serverTimestamp } from "firebase/firestore";
-import { itemsCollection } from "../firebase";
-import { containsProfanity } from "../utils/wordFilter";
+import type { PostInput } from "../types";
+import { LIMITS, validatePost, type PostErrors } from "../lib/validatePost";
+import { createPost, errorCode } from "../lib/posts";
+import { Modal } from "./Modal";
 
 interface PostModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onPostCreated: () => void;
 }
 
-export const PostModal: React.FC<PostModalProps> = ({ isOpen, onClose, onPostCreated }) => {
-  const [title, setTitle] = useState("");
-  const [price, setPrice] = useState("");
-  const [description, setDescription] = useState("");
-  const [seller, setSeller] = useState("");
-  const [imageUrl, setImageUrl] = useState("");
-  const [errorMsg, setErrorMsg] = useState("");
+const EMPTY: PostInput = { title: "", price: "", description: "", seller: "", imageUrl: "" };
+
+const submitErrorMessage = (err: unknown): string => {
+  switch (errorCode(err)) {
+    case "permission-denied":
+      return "You're posting a little fast. Please wait 30 seconds between posts.";
+    case "auth/operation-not-allowed":
+    case "auth/admin-restricted-operation":
+      return "Posting is temporarily unavailable (sign-in is disabled on the server).";
+    case "unavailable":
+    case "auth/network-request-failed":
+      return "Couldn't reach the server. Check your connection and try again.";
+    default:
+      return "Failed to create post. Please try again.";
+  }
+};
+
+export const PostModal: React.FC<PostModalProps> = ({ isOpen, onClose }) => {
+  const [form, setForm] = useState<PostInput>(EMPTY);
+  const [errors, setErrors] = useState<PostErrors>({});
+  const [submitError, setSubmitError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  if (!isOpen) return null;
+  const update =
+    (field: keyof PostInput) =>
+    (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      const { value } = e.target;
+      // Price: digits with at most one decimal point and two decimal places.
+      if (field === "price" && !/^\d*\.?\d{0,2}$/.test(value)) return;
+      setForm((f) => ({ ...f, [field]: value }));
+      if (errors[field]) setErrors((errs) => ({ ...errs, [field]: undefined }));
+    };
 
-  // Format currency field to accept digits and decimals only
-  const handlePriceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
-    // Allow digits and single decimal point
-    if (/^\d*\.?\d{0,2}$/.test(val)) {
-      setPrice(val);
-    }
+  const close = () => {
+    if (isSubmitting) return;
+    setErrors({});
+    setSubmitError("");
+    onClose();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg("");
+    setSubmitError("");
 
-    const trimmedTitle = title.trim();
-    const trimmedSeller = seller.trim();
-    const trimmedDescription = description.trim();
-    const trimmedImageUrl = imageUrl.trim();
-
-    // Edge case validation check
-    if (!trimmedTitle) {
-      setErrorMsg("Please enter a valid title.");
-      return;
-    }
-    if (containsProfanity(trimmedTitle)) {
-      setErrorMsg("Title contains profane language.");
-      return;
-    }
-    if (containsProfanity(trimmedSeller)) {
-      setErrorMsg("Seller name contains profane language.");
-      return;
-    }
-    if (containsProfanity(trimmedDescription)) {
-      setErrorMsg("Description contains profane language.");
-      return;
-    }
-    if (!price || parseFloat(price) <= 0) {
-      setErrorMsg("Please enter a valid numeric price.");
+    const result = validatePost(form);
+    if (!result.ok) {
+      setErrors(result.errors);
       return;
     }
 
     setIsSubmitting(true);
-
     try {
-      await addDoc(itemsCollection, {
-        title: trimmedTitle,
-        price: `$${parseFloat(price).toFixed(2)}`,
-        description: trimmedDescription,
-        seller: trimmedSeller,
-        imageUrl: trimmedImageUrl || null,
-        timestamp: serverTimestamp(),
-      });
-
-      // Clear fields & state
-      setTitle("");
-      setPrice("");
-      setDescription("");
-      setSeller("");
-      setImageUrl("");
-      onPostCreated();
+      await createPost(result.value);
+      setForm(EMPTY);
+      setErrors({});
       onClose();
     } catch (err) {
       console.error("Error creating post:", err);
-      setErrorMsg("Failed to create post. Please try again.");
+      setSubmitError(submitErrorMessage(err));
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const fieldProps = (field: keyof PostInput) => ({
+    id: `${field}-input`,
+    name: field,
+    value: form[field],
+    onChange: update(field),
+    "aria-invalid": errors[field] ? true : undefined,
+    "aria-describedby": errors[field] ? `${field}-error` : undefined,
+  });
+
+  const fieldError = (field: keyof PostInput) =>
+    errors[field] ? (
+      <span id={`${field}-error`} className="field-error">
+        {errors[field]}
+      </span>
+    ) : null;
+
   return (
-    <div className={`modal-overlay ${isOpen ? "active" : ""}`} role="dialog" aria-modal="true">
-      <div className="form-container">
-        <div className="modal-header">
-          <h2>Create New Listing</h2>
-          <button className="close-btn" onClick={onClose} aria-label="Close modal">
-            &times;
-          </button>
+    <Modal isOpen={isOpen} onClose={close} title="Create New Listing">
+      {submitError && (
+        <div className="form-error" role="alert">
+          {submitError}
         </div>
+      )}
 
-        {errorMsg && <div className="form-error">{errorMsg}</div>}
+      <form onSubmit={handleSubmit} noValidate>
+        <label htmlFor="title-input" className="sr-only">Title</label>
+        <input
+          {...fieldProps("title")}
+          type="text"
+          placeholder={`Item Title (Max ${LIMITS.title} chars)`}
+          maxLength={LIMITS.title}
+          autoComplete="off"
+        />
+        {fieldError("title")}
+        <span className="char-counter">{form.title.length}/{LIMITS.title}</span>
 
-        <form onSubmit={handleSubmit}>
-          <label htmlFor="title-input" className="sr-only">Title</label>
-          <input
-            id="title-input"
-            type="text"
-            placeholder="Item Title (Max 50 chars)"
-            value={title}
-            maxLength={50}
-            onChange={(e) => setTitle(e.target.value)}
-            required
-          />
-          <span className="char-counter">{title.length}/50</span>
+        <label htmlFor="price-input" className="sr-only">Price in US dollars</label>
+        <input
+          {...fieldProps("price")}
+          type="text"
+          inputMode="decimal"
+          placeholder="Price ($ Dollar Amount) e.g. 15.00"
+          maxLength={10}
+          autoComplete="off"
+        />
+        {fieldError("price")}
 
-          <label htmlFor="price-input" className="sr-only">Price</label>
-          <input
-            id="price-input"
-            type="text"
-            inputMode="decimal"
-            placeholder="Price ($ Dollar Amount) e.g. 15.00"
-            value={price}
-            maxLength={9}
-            onChange={handlePriceChange}
-            required
-          />
+        <label htmlFor="seller-input" className="sr-only">Seller Name</label>
+        <input
+          {...fieldProps("seller")}
+          type="text"
+          placeholder={`Seller Name (Max ${LIMITS.seller} chars)`}
+          maxLength={LIMITS.seller}
+          autoComplete="nickname"
+        />
+        {fieldError("seller")}
+        <span className="char-counter">{form.seller.length}/{LIMITS.seller}</span>
 
-          <label htmlFor="seller-input" className="sr-only">Seller Name</label>
-          <input
-            id="seller-input"
-            type="text"
-            placeholder="Seller Name (Max 32 chars)"
-            value={seller}
-            maxLength={32}
-            onChange={(e) => setSeller(e.target.value)}
-            required
-          />
-          <span className="char-counter">{seller.length}/32</span>
+        <label htmlFor="imageUrl-input" className="sr-only">Image URL (optional)</label>
+        <input
+          {...fieldProps("imageUrl")}
+          type="url"
+          inputMode="url"
+          placeholder="Image URL (Optional, https://...)"
+          maxLength={LIMITS.imageUrl}
+          autoComplete="off"
+        />
+        {fieldError("imageUrl")}
 
-          <label htmlFor="image-input" className="sr-only">Image URL</label>
-          <input
-            id="image-input"
-            type="text"
-            placeholder="Image URL (Optional)"
-            value={imageUrl}
-            onChange={(e) => setImageUrl(e.target.value)}
-          />
+        <label htmlFor="description-input" className="sr-only">Description</label>
+        <textarea
+          {...fieldProps("description")}
+          placeholder={`Description (Max ${LIMITS.description} chars)`}
+          rows={4}
+          maxLength={LIMITS.description}
+        />
+        {fieldError("description")}
+        <span className="char-counter">{form.description.length}/{LIMITS.description}</span>
 
-          <label htmlFor="desc-input" className="sr-only">Description</label>
-          <textarea
-            id="desc-input"
-            placeholder="Description (Max 175 chars)"
-            rows={4}
-            value={description}
-            maxLength={175}
-            onChange={(e) => setDescription(e.target.value)}
-          />
-          <span className="char-counter">{description.length}/175</span>
-
-          <button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? "Posting..." : "Post Item"}
-          </button>
-        </form>
-      </div>
-    </div>
+        <button type="submit" className="primary-btn" disabled={isSubmitting}>
+          {isSubmitting ? "Posting..." : "Post Item"}
+        </button>
+      </form>
+    </Modal>
   );
 };

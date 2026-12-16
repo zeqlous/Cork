@@ -1,102 +1,99 @@
-import React, { useEffect, useState, useCallback } from "react";
-import { getDocs, query, orderBy, Timestamp, onSnapshot } from "firebase/firestore";
-import { itemsCollection } from "./firebase";
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "./firebase";
 import type { Post, SortOption } from "./types";
+import { PAGE_SIZE, deletePost, subscribeToPosts } from "./lib/posts";
+import { filterAndSort } from "./lib/filterAndSort";
+import { THEMES, applyTheme, isTheme, loadTheme, type Theme } from "./lib/theme";
 import { Card } from "./components/Card";
 import { PostModal } from "./components/PostModal";
 import { HelpModal } from "./components/HelpModal";
 
-type ThemeOption = "default" | "theme-cyber" | "theme-darkroom";
+type Status = "loading" | "ready" | "error";
+
+const SORT_OPTIONS: { value: SortOption; label: string }[] = [
+  { value: "newest", label: "Newest" },
+  { value: "oldest", label: "Oldest" },
+  { value: "title", label: "Name (A-Z)" },
+  { value: "priceAsc", label: "Price: Low to High" },
+  { value: "priceDesc", label: "Price: High to Low" },
+];
+
+const SKELETON_COUNT = 8;
 
 export const App: React.FC = () => {
-  const [rawPosts, setRawPosts] = useState<Post[]>([]);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [sortMode, setSortMode] = useState<SortOption>("newest");
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [status, setStatus] = useState<Status>("loading");
+  const [hasMore, setHasMore] = useState(false);
+  const [pageCount, setPageCount] = useState(PAGE_SIZE);
+  const [retryKey, setRetryKey] = useState(0);
+  const [uid, setUid] = useState<string | null>(null);
 
-  const [theme, setTheme] = useState<ThemeOption>(
-    () => (localStorage.getItem("cork_theme") as ThemeOption) || "default"
+  const [searchTerm, setSearchTerm] = useState("");
+  const deferredSearch = useDeferredValue(searchTerm);
+  const [sortMode, setSortMode] = useState<SortOption>("newest");
+  const [theme, setTheme] = useState<Theme>(loadTheme);
+  const [isPostOpen, setIsPostOpen] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => applyTheme(theme), [theme]);
+
+  useEffect(() => onAuthStateChanged(auth, (user) => setUid(user?.uid ?? null)), []);
+
+  useEffect(
+    () =>
+      subscribeToPosts(
+        pageCount,
+        (page) => {
+          setPosts(page.posts);
+          setHasMore(page.hasMore);
+          setStatus("ready");
+        },
+        (error) => {
+          console.error("Error loading posts from Firebase:", error);
+          setStatus("error");
+        }
+      ),
+    [pageCount, retryKey]
   );
 
-  useEffect(() => {
-    document.body.classList.remove("theme-cyber", "theme-darkroom");
-    if (theme !== "default") {
-      document.body.classList.add(theme);
-    }
-    localStorage.setItem("cork_theme", theme);
-  }, [theme]);
+  const visiblePosts = useMemo(
+    () => filterAndSort(posts, deferredSearch, sortMode),
+    [posts, deferredSearch, sortMode]
+  );
 
-  const fetchPosts = useCallback(async () => {
-    const q = query(itemsCollection, orderBy("timestamp", "desc"));
+  const handleDelete = useCallback(async (id: string) => {
     try {
-      const querySnapshot = await getDocs(q);
-      const posts: Post[] = querySnapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...(doc.data() as Omit<Post, "id">),
-      }));
-      setRawPosts(posts);
-    } catch (error) {
-      console.error("Error loading posts from Firebase: ", error);
+      await deletePost(id);
+      setNotice("Listing removed.");
+    } catch (err) {
+      console.error("Error deleting post:", err);
+      setNotice("Couldn't remove that listing. Please try again.");
+      throw err;
     }
   }, []);
 
-  useEffect(() => {
-    const q = query(itemsCollection, orderBy("timestamp", "desc"));
-
-    const unsubscribe = onSnapshot(
-      q,
-      (querySnapshot) => {
-        const posts: Post[] = querySnapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...(doc.data() as Omit<Post, "id">),
-        }));
-        setRawPosts(posts);
-      },
-      (error) => {
-        console.error("Error loading posts from Firebase: ", error);
-      }
-    );
-
-    return () => unsubscribe();
-  }, []);
-
-  const getSeconds = (ts?: Timestamp | Date): number => {
-    if (!ts) return 0;
-    if (ts instanceof Timestamp) return ts.seconds;
-    if (ts instanceof Date) return Math.floor(ts.getTime() / 1000);
-    return 0;
+  const retry = () => {
+    setStatus("loading");
+    setRetryKey((k) => k + 1);
   };
 
-  const filteredPosts = rawPosts
-    .filter((item) => {
-      const term = searchTerm.toLowerCase().trim();
-      return (
-        (item.title || "").toLowerCase().includes(term) ||
-        (item.description || "").toLowerCase().includes(term) ||
-        (item.seller || "").toLowerCase().includes(term)
-      );
-    })
-    .sort((a, b) => {
-      if (sortMode === "oldest") {
-        return getSeconds(a.timestamp) - getSeconds(b.timestamp);
-      } else if (sortMode === "title") {
-        return (a.title || "").localeCompare(b.title || "");
-      }
-      return getSeconds(b.timestamp) - getSeconds(a.timestamp);
-    });
+  const isSearching = deferredSearch.trim().length > 0;
 
   return (
     <>
-      <h1>Cork</h1>
+      <header>
+        <h1>Cork</h1>
+      </header>
 
       <div className="top-bar" role="search">
         <label htmlFor="search-input" className="sr-only">
-          Search items or sellers...
+          Search items or sellers
         </label>
         <input
           id="search-input"
-          type="text"
+          type="search"
           placeholder="Search items or sellers..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
@@ -110,9 +107,11 @@ export const App: React.FC = () => {
           value={sortMode}
           onChange={(e) => setSortMode(e.target.value as SortOption)}
         >
-          <option value="newest">Sort by: Newest</option>
-          <option value="oldest">Sort by: Oldest</option>
-          <option value="title">Sort by: Name (A-Z)</option>
+          {SORT_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              Sort by: {o.label}
+            </option>
+          ))}
         </select>
 
         <label htmlFor="theme-select" className="sr-only">
@@ -121,44 +120,90 @@ export const App: React.FC = () => {
         <select
           id="theme-select"
           value={theme}
-          onChange={(e) => setTheme(e.target.value as ThemeOption)}
+          onChange={(e) => isTheme(e.target.value) && setTheme(e.target.value)}
         >
-          <option value="default">Theme: Classic Metallic</option>
-          <option value="theme-cyber">Theme: Cyber Polaroid</option>
-          <option value="theme-darkroom">Theme: Vintage Darkroom</option>
+          {THEMES.map((t) => (
+            <option key={t.value} value={t.value}>
+              Theme: {t.label}
+            </option>
+          ))}
         </select>
       </div>
 
-      <div className="board-grid">
-        {filteredPosts.map((item, index) => (
-          <Card key={item.id || index} item={item} />
-        ))}
-      </div>
+      <main>
+        <p className="sr-only" role="status" aria-live="polite">
+          {notice ||
+            (status === "ready" && isSearching ? `${visiblePosts.length} listings match.` : "")}
+        </p>
 
-      {/* Circular Floating Action Button - Left (Help) */}
-      <button
-        className="fab-help"
-        onClick={() => setIsHelpOpen(true)}
-        aria-label="Open help guide"
-      >
+        {status === "error" && (
+          <div className="status-panel" role="alert">
+            <h2>Couldn't load the board.</h2>
+            <p>Check your connection and try again.</p>
+            <button type="button" className="primary-btn" onClick={retry}>
+              Retry
+            </button>
+          </div>
+        )}
+
+        {status === "loading" && (
+          <div className="board-grid" aria-busy="true" aria-label="Loading listings">
+            {Array.from({ length: SKELETON_COUNT }, (_, i) => (
+              <div key={i} className="card-skeleton" aria-hidden="true" />
+            ))}
+          </div>
+        )}
+
+        {status === "ready" && visiblePosts.length === 0 && (
+          <div className="status-panel">
+            {isSearching ? (
+              <>
+                <h2>No listings match "{deferredSearch.trim()}".</h2>
+                <p>Try a different search{hasMore ? ", or load more listings below" : ""}.</p>
+              </>
+            ) : (
+              <>
+                <h2>The board is empty.</h2>
+                <p>Be the first to pin something!</p>
+                <button type="button" className="primary-btn" onClick={() => setIsPostOpen(true)}>
+                  Create a listing
+                </button>
+              </>
+            )}
+          </div>
+        )}
+
+        {status === "ready" && visiblePosts.length > 0 && (
+          <div className="board-grid">
+            {visiblePosts.map((item) => (
+              <Card
+                key={item.id}
+                item={item}
+                isOwner={uid !== null && item.ownerId === uid}
+                onDelete={handleDelete}
+              />
+            ))}
+          </div>
+        )}
+
+        {status === "ready" && hasMore && (
+          <div className="load-more">
+            <button type="button" onClick={() => setPageCount((n) => n + PAGE_SIZE)}>
+              Load more
+            </button>
+          </div>
+        )}
+      </main>
+
+      <button className="fab-help" onClick={() => setIsHelpOpen(true)} aria-label="Open help guide">
         ?
       </button>
 
-      {/* Floating Action Button - Right (New Post) */}
-      <button
-        className="fab"
-        onClick={() => setIsModalOpen(true)}
-        aria-label="Create a new post"
-      >
+      <button className="fab" onClick={() => setIsPostOpen(true)} aria-label="Create a new post">
         +
       </button>
 
-      <PostModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onPostCreated={fetchPosts}
-      />
-
+      <PostModal isOpen={isPostOpen} onClose={() => setIsPostOpen(false)} />
       <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
     </>
   );
