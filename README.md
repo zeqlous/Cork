@@ -12,11 +12,12 @@ A real-time bulletin board where anyone can pin item listings as flippable polar
 ## Features
 
 - **Real-time sync.** Listings stream in via a Firestore snapshot listener. A new post shows at the top immediately, using a locally estimated server timestamp, and everyone else sees it a moment later.
-- **Search and sort.** Search runs instantly in the browser across title, description, and seller. Listings can be sorted by newest, oldest, name, or price in either direction.
+- **Search, filter, and sort.** Search runs instantly in the browser across title, description, and seller. A filter bar narrows by price range, listings with a photo, or only your own listings. Listings can be sorted by newest, oldest, name, or price in either direction.
 - **Pagination.** The board loads the newest 24 listings, and "Load more" brings in the next 24, so reads stay bounded as the board grows.
 - **Your posts, your control.** Each visitor gets an anonymous identity, and posts made from your browser show a *Remove* button.
 - **Abuse protection.** Server-side security rules check every write, and each visitor can post at most once every 30 seconds. See [Security model](#security-model).
-- **Three themes.** Classic Metallic, Cyber Polaroid, and Vintage Darkroom. Your choice is remembered and applied before first paint, so the page doesn't flash.
+- **Friendly posting form.** The price field shows the formatted amount as you type, up to $999,999,999.99, and pasting an image link shows a thumbnail so you can check it works before posting.
+- **Three themes.** Vintage Darkroom (the default, lit by a faint red safelight), Cyber Polaroid, and Classic Metallic. Your choice is remembered and applied before first paint, so the page doesn't flash.
 - **Accessible.** Modals close with Escape, trap focus, and return it afterwards. Form errors are announced to screen readers, focus rings show for keyboard users, cards flip with the keyboard, and animation is reduced when the OS asks for it.
 - **Polished states.** Skeleton loaders, empty and no-results messages, a retryable error banner, and an error boundary as a last resort.
 
@@ -57,7 +58,7 @@ src/
 Firebase web config values are public by design, since they ship in the JS bundle. Access is controlled by [`firestore.rules`](firestore.rules):
 
 - **Anyone can read** listings.
-- **Creating a listing requires signing in.** Every visitor is signed in silently and anonymously the first time they post. The document must contain exactly the expected fields with the right types and lengths. The price must be between $0 and $1,000,000, the image must be `https://` or null, the timestamp must equal the server time, and `ownerId` must match the caller.
+- **Creating a listing requires signing in.** Every visitor is signed in silently and anonymously the first time they post. The document must contain exactly the expected fields with the right types and lengths. The price must be between $0 and $999,999,999.99, the image must be `https://` or null, the timestamp must equal the server time, and `ownerId` must match the caller.
 - **The rate limit is enforced on the server.** Each post must be written in the same batch as `users/{uid}.lastPostAt = request.time`, and the rules reject it if the previous post was less than 30 seconds ago.
 - **Listings can't be edited,** and only their owner can delete them.
 - The profanity filter and form validation run in the browser purely for fast feedback. They can be bypassed, which is why the rules exist.
@@ -106,10 +107,10 @@ npm run dev
 Unit and component tests cover the logic most likely to regress:
 
 - **Profanity filter:** leetspeak, symbols, multi-word phrases, and false-positive guards such as "Scunthorpe", "Bosch", and "jerry can".
-- **Search and sort:** every sort mode, pending posts, and immutability.
+- **Search, filters, and sort:** every sort mode, price bounds, photo and "my listings" filters, pending posts, and immutability.
 - **Validation:** trimming, price bounds, URL scheme handling, and profanity in every field.
 - **Document normalization:** legacy string prices and malformed documents.
-- **`PostModal`:** dialog accessibility, field errors, input masking, a successful submit, the rate-limit message, and Escape to close.
+- **`PostModal`:** dialog accessibility, field errors, input masking, the live price preview, image link previews, a successful submit, the rate-limit message, and Escape to close.
 
 ## Build output
 
@@ -117,11 +118,24 @@ From `npm run build` (Vite 8):
 
 | Chunk | Gzipped |
 |---|---|
-| App code + styles | ~18 kB |
+| App code + styles | ~20 kB |
 | React vendor | ~68 kB |
 | Firebase (Firestore + Auth) | ~167 kB |
 
 The Firebase chunk is split out so it stays cached between deploys. Auth is set up with `initializeAuth` rather than `getAuth`, which leaves the unused popup and redirect sign-in code out of the bundle.
+
+## Known limitations and scaling up
+
+Cork is a demo, sized for a handful of friendly visitors. Here's what would change if it had to serve something like 100,000 users:
+
+- **Posting limits.** The 30-second rate limit stops bursts, but not one person posting all day. A real board would cap posts per account per day, or make browsing free and posting paid or verified.
+- **Real accounts.** Anonymous identities live in one browser, and clearing site data loses them. Sign-in with email or Google would let people manage their listings from any device and make bans meaningful.
+- **Reporting and moderation.** A "Report" button that writes to a moderation queue, plus admin tools to hide posts and block users.
+- **Server-side content filtering.** The word filter runs in the browser and can be bypassed. At scale, text and images would be checked in a Cloud Function (or a moderation API) before a post becomes visible.
+- **Images.** Listings link to images hosted elsewhere, which can break or change. Uploads to Cloud Storage, with size limits and image moderation, would fix both.
+- **Search.** Search and filters run over the loaded posts only. A large board would need server-side queries and composite indexes, or a search service such as Algolia or Typesense.
+- **Translation.** Listings appear in whatever language they were written in. Automatic translation would help a multilingual audience.
+- **Cost.** "Load more" re-reads the visible page each time. Cursor-based pages and caching would reduce Firestore reads at high traffic.
 
 ## License
 

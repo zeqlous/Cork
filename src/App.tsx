@@ -3,11 +3,18 @@ import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "./firebase";
 import type { Post, SortOption } from "./types";
 import { PAGE_SIZE, deletePost, subscribeToPosts } from "./lib/posts";
-import { filterAndSort } from "./lib/filterAndSort";
+import {
+  EMPTY_FILTER_STATE,
+  countActiveFilters,
+  filterAndSort,
+  toPostFilters,
+  type FilterState,
+} from "./lib/filterAndSort";
 import { THEMES, applyTheme, isTheme, loadTheme, type Theme } from "./lib/theme";
 import { Card } from "./components/Card";
 import { PostModal } from "./components/PostModal";
 import { HelpModal } from "./components/HelpModal";
+import { FilterBar } from "./components/FilterBar";
 
 type Status = "loading" | "ready" | "error";
 
@@ -36,6 +43,8 @@ export const App: React.FC = () => {
   const [isPostOpen, setIsPostOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [filterState, setFilterState] = useState<FilterState>(EMPTY_FILTER_STATE);
+  const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => applyTheme(theme), [theme]);
 
@@ -58,9 +67,12 @@ export const App: React.FC = () => {
     [pageCount, retryKey]
   );
 
+  const filters = useMemo(() => toPostFilters(filterState, uid), [filterState, uid]);
+  const activeFilterCount = countActiveFilters(filters);
+
   const visiblePosts = useMemo(
-    () => filterAndSort(posts, deferredSearch, sortMode),
-    [posts, deferredSearch, sortMode]
+    () => filterAndSort(posts, deferredSearch, sortMode, filters),
+    [posts, deferredSearch, sortMode, filters]
   );
 
   const handleDelete = useCallback(async (id: string) => {
@@ -80,6 +92,11 @@ export const App: React.FC = () => {
   };
 
   const isSearching = deferredSearch.trim().length > 0;
+  const isNarrowed = isSearching || activeFilterCount > 0;
+  const clearAll = () => {
+    setSearchTerm("");
+    setFilterState(EMPTY_FILTER_STATE);
+  };
 
   return (
     <>
@@ -128,12 +145,34 @@ export const App: React.FC = () => {
             </option>
           ))}
         </select>
+
+        <button
+          type="button"
+          className={`filter-toggle ${activeFilterCount > 0 ? "active" : ""}`}
+          aria-expanded={showFilters}
+          aria-controls="filter-bar"
+          onClick={() => setShowFilters((v) => !v)}
+        >
+          Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+        </button>
+
+        {showFilters && (
+          <FilterBar
+            id="filter-bar"
+            value={filterState}
+            onChange={setFilterState}
+            onClear={() => setFilterState(EMPTY_FILTER_STATE)}
+            canFilterMine={uid !== null}
+            resultCount={visiblePosts.length}
+            loadedCount={posts.length}
+          />
+        )}
       </div>
 
       <main>
         <p className="sr-only" role="status" aria-live="polite">
           {notice ||
-            (status === "ready" && isSearching ? `${visiblePosts.length} listings match.` : "")}
+            (status === "ready" && isNarrowed ? `${visiblePosts.length} listings match.` : "")}
         </p>
 
         {status === "error" && (
@@ -156,10 +195,16 @@ export const App: React.FC = () => {
 
         {status === "ready" && visiblePosts.length === 0 && (
           <div className="status-panel">
-            {isSearching ? (
+            {isNarrowed ? (
               <>
-                <h2>No listings match "{deferredSearch.trim()}".</h2>
+                <h2>
+                  {isSearching ? `No listings match "${deferredSearch.trim()}"` : "No listings match your filters"}
+                  {isSearching && activeFilterCount > 0 ? " with these filters" : ""}.
+                </h2>
                 <p>Try a different search{hasMore ? ", or load more listings below" : ""}.</p>
+                <button type="button" className="primary-btn" onClick={clearAll}>
+                  Clear search and filters
+                </button>
               </>
             ) : (
               <>

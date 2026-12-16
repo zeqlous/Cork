@@ -77,6 +77,31 @@ describe("PostModal", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it("previews the formatted price and caps whole dollars at 9 digits", async () => {
+    const { user } = setup();
+    const price = screen.getByLabelText("Price in US dollars");
+    await user.type(price, "1234567.5");
+    expect(screen.getByLabelText("Price as it will appear")).toHaveTextContent("$1,234,567.50");
+
+    await user.clear(price);
+    await user.type(price, "12345678901");
+    expect(price).toHaveValue("123456789");
+  });
+
+  it("shows an image preview for a valid https link", async () => {
+    const { user } = setup();
+    await user.type(screen.getByLabelText("Image URL (optional)"), "i.imgur.com/cat.png");
+    const img = await screen.findByAltText("Preview of the linked image");
+    expect(img.getAttribute("src")).toContain(encodeURIComponent("https://i.imgur.com/cat.png"));
+  });
+
+  it("does not preview malformed links", async () => {
+    const { user } = setup();
+    await user.type(screen.getByLabelText("Image URL (optional)"), "not a link");
+    await new Promise((r) => setTimeout(r, 500));
+    expect(screen.queryByAltText("Preview of the linked image")).not.toBeInTheDocument();
+  });
+
   it("closes on Escape", async () => {
     const { user, onClose } = setup();
     await user.keyboard("{Escape}");

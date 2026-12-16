@@ -22,6 +22,11 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => (
         <strong> Remove</strong> button on their back side.
       </li>
       <li>
+        <strong>Search & Filters:</strong> Type in the search bar to match titles, descriptions,
+        and sellers. Open <strong>Filters</strong> to narrow by price range, listings with a photo,
+        or only your own listings.
+      </li>
+      <li>
         <strong>Image Links:</strong> Paste a direct https:// image URL (Unsplash, Imgur, etc.).
         If a link breaks, a placeholder is shown instead.
       </li>

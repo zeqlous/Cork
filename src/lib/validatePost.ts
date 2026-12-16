@@ -8,7 +8,7 @@ export const LIMITS = {
   seller: 32,
   description: 175,
   imageUrl: 500,
-  maxPrice: 1_000_000,
+  maxPrice: 999_999_999.99,
 } as const;
 
 export type PostErrors = Partial<Record<keyof PostInput, string>>;
@@ -41,7 +41,7 @@ export const validatePost = (input: PostInput): ValidationResult => {
   if (!input.price.trim() || !Number.isFinite(price) || price <= 0) {
     errors.price = "Please enter a price greater than $0.";
   } else if (price > LIMITS.maxPrice) {
-    errors.price = "That's a bit steep for a cork board. Max $1,000,000.";
+    errors.price = "Max price is $999,999,999.99.";
   }
 
   if (!seller) errors.seller = "Please enter a seller name.";
