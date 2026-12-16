@@ -8,7 +8,7 @@
       name="description"
       content="A real-time community bulletin board. Pin item listings as polaroids that update live for everyone. Built with React, TypeScript, and Firebase."
     />
-    <meta name="theme-color" content="#d8dcdb" />
+    <meta name="theme-color" content="#1a1816" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
     <meta property="og:type" content="website" />
@@ -30,8 +30,11 @@
       // Keep in sync with src/lib/theme.ts.
       try {
         var t = localStorage.getItem("cork_theme");
+        if (t === null) t = "theme-darkroom"; // first visit: default to the dark theme
         if (t === "theme-cyber" || t === "theme-darkroom") document.body.classList.add(t);
-      } catch (e) {}
+      } catch (e) {
+        document.body.classList.add("theme-darkroom");
+      }
     </script>
     <noscript>Cork needs JavaScript enabled to load the board.</noscript>
     <div id="root"></div>
