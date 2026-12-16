@@ -24,9 +24,9 @@ describe("validatePost", () => {
     if (!result.ok) expect(Object.keys(result.errors).sort()).toEqual(["price", "seller", "title"]);
   });
 
-  it("rejects prices above the maximum", () => {
-    const result = validatePost({ ...valid, price: "1000001" });
-    expect(result.ok).toBe(false);
+  it("accepts prices up to $999,999,999.99 and rejects anything above", () => {
+    expect(validatePost({ ...valid, price: "999999999.99" }).ok).toBe(true);
+    expect(validatePost({ ...valid, price: "1000000000" }).ok).toBe(false);
   });
 
   it("adds https:// to scheme-less image links", () => {

@@ -32,6 +32,7 @@
 
   /* Modal Overlay */
   --modal-overlay-bg: rgba(40, 40, 40, 0.6);
+  --bg-glow: linear-gradient(transparent, transparent);
 
   /* Feedback */
   --error-color: #b71c1c;
@@ -92,6 +93,8 @@ body.theme-darkroom {
   --card-divider: #443e38;
   --card-img-filter: sepia(30%) contrast(105%);
   --modal-overlay-bg: rgba(0, 0, 0, 0.82);
+  /* Faint red safelight glow, like a photo darkroom */
+  --bg-glow: radial-gradient(ellipse 80% 45% at 50% 0%, rgba(178, 54, 38, 0.16), transparent 70%);
   --error-color: #ff8a65;
   --focus-ring: #e5a95d;
 }
@@ -103,10 +106,12 @@ body.theme-darkroom {
 
 body {
   background-color: var(--bg-main);
-  background-image: 
+  background-image:
+    var(--bg-glow),
     linear-gradient(90deg, var(--bg-grid-line) 1px, transparent 1px),
     linear-gradient(var(--bg-grid-line) 1px, transparent 1px);
-  background-size: 20px 20px;
+  background-size: 100% 100%, 20px 20px, 20px 20px;
+  background-attachment: fixed, scroll, scroll;
   color: var(--text-main);
   margin: 0;
   padding: 12px;
@@ -674,4 +679,156 @@ h1 {
 /* Keep the floating buttons from covering the last row of cards */
 main {
   padding-bottom: 80px;
+}
+
+/* Live price preview inside the price field (issue #4) */
+.price-field {
+  position: relative;
+}
+
+.price-field input {
+  padding-right: 130px;
+}
+
+.price-preview {
+  position: absolute;
+  top: 0;
+  right: 10px;
+  height: calc(100% - 10px); /* input has margin-bottom: 10px */
+  display: flex;
+  align-items: center;
+  font-size: 0.8rem;
+  font-weight: bold;
+  color: var(--card-price-color);
+  pointer-events: none;
+}
+
+/* Image link preview (issue #1) */
+.image-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -4px 0 10px;
+  min-height: 24px;
+}
+
+.image-preview img {
+  width: 96px;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 1px solid var(--card-border);
+  background: rgba(0, 0, 0, 0.08);
+  filter: var(--card-img-filter);
+  opacity: 0;
+  transition: opacity 0.2s ease-in-out;
+}
+
+.image-preview img.loaded {
+  opacity: 1;
+}
+
+.image-preview-status {
+  font-size: 0.75rem;
+  color: var(--card-seller-text);
+}
+
+/* Filter toggle + filter bar (issue #2) */
+.top-bar .filter-toggle {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 2px solid var(--ui-border);
+  background: var(--input-bg);
+  color: var(--text-main);
+  font-size: 0.85rem;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.top-bar .filter-toggle[aria-expanded="true"],
+.top-bar .filter-toggle.active {
+  background: var(--fab-bg-gradient);
+  border-color: var(--card-price-color);
+}
+
+.filter-bar {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 4px 2px;
+  border-top: 1px dashed var(--ui-border);
+  font-size: 0.8rem;
+  font-weight: bold;
+}
+
+.filter-price {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.top-bar .filter-bar input[type="text"] {
+  flex: 0 0 90px;
+  width: 90px;
+  min-height: 36px;
+  padding: 4px 6px;
+}
+
+.top-bar .filter-bar input[aria-invalid="true"] {
+  border-color: var(--error-color);
+}
+
+.filter-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.top-bar .filter-check input {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--card-price-color);
+}
+
+.filter-summary {
+  margin-left: auto;
+  font-weight: normal;
+  color: var(--card-seller-text);
+}
+
+.filter-clear {
+  padding: 4px 10px;
+  border: 1px solid var(--ui-border);
+  background: transparent;
+  color: var(--text-main);
+  font-size: 0.75rem;
+  font-weight: bold;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .top-bar .filter-toggle {
+    flex: 1 1 100%;
+    min-height: 36px;
+    padding: 4px 6px;
+    font-size: 0.75rem;
+  }
+
+  .top-bar .filter-bar input[type="text"] {
+    flex: 0 0 72px;
+    width: 72px;
+  }
+
+  .filter-summary {
+    margin-left: 0;
+    flex: 1 1 100%;
+  }
 }

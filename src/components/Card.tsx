@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import type { Post } from "../types";
-import { formatDate, formatPrice, withScheme } from "../lib/format";
+import { formatDate, formatPrice, proxiedImageUrl, withScheme } from "../lib/format";
 
 interface CardProps {
   item: Post;
@@ -11,14 +11,6 @@ interface CardProps {
 const FALLBACK_IMAGE =
   "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='225' viewBox='0 0 300 225'><rect width='100%' height='100%' fill='%232b2b2b'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='monospace' font-size='16'>NO IMAGE</text></svg>";
 
-/**
- * Routes images through the free weserv.nl proxy, which resizes to 500px and
- * converts to WebP. Users paste arbitrarily large originals; this makes them far
- * smaller and avoids mixed-content issues with http:// links.
- */
-const proxied = (url: string) =>
-  `https://images.weserv.nl/?url=${encodeURIComponent(url)}&w=500&output=webp&q=80`;
-
 const isTouch = typeof window !== "undefined" && window.matchMedia?.("(hover: none)").matches;
 const verb = isTouch ? "Tap" : "Click";
 
@@ -27,7 +19,7 @@ const CardImage: React.FC<{ url: string | null; title: string }> = ({ url, title
   // Try the proxy first, then the original URL, then the placeholder.
   const [attempt, setAttempt] = useState<0 | 1 | 2>(raw ? 0 : 2);
   const [isLoaded, setIsLoaded] = useState(false);
-  const src = attempt === 0 && raw ? proxied(raw) : attempt === 1 && raw ? raw : FALLBACK_IMAGE;
+  const src = attempt === 0 && raw ? proxiedImageUrl(raw) : attempt === 1 && raw ? raw : FALLBACK_IMAGE;
 
   return (
     <div className="image-container">

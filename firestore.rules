@@ -40,7 +40,7 @@ service cloud.firestore {
         && request.resource.data.title.size() <= 50
         && (request.resource.data.price is number)
         && request.resource.data.price > 0
-        && request.resource.data.price <= 1000000
+        && request.resource.data.price <= 999999999.99
         && isOptionalString(request.resource.data.description, 175)
         && isOptionalString(request.resource.data.seller, 32)
         && isValidImageUrl(request.resource.data.imageUrl)

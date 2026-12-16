@@ -1,8 +1,42 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import type { PostInput } from "../types";
 import { LIMITS, validatePost, type PostErrors } from "../lib/validatePost";
 import { createPost, errorCode } from "../lib/posts";
+import { formatPrice, previewableImageUrl, proxiedImageUrl } from "../lib/format";
+import { PRICE_INPUT_PATTERN } from "../lib/filterAndSort";
 import { Modal } from "./Modal";
+
+const useDebouncedValue = <T,>(value: T, delayMs: number): T => {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const id = setTimeout(() => setDebounced(value), delayMs);
+    return () => clearTimeout(id);
+  }, [value, delayMs]);
+  return debounced;
+};
+
+/** Thumbnail shown under the image field so users can confirm the link works before posting. */
+const ImagePreview: React.FC<{ url: string }> = ({ url }) => {
+  const [status, setStatus] = useState<"loading" | "loaded" | "error">("loading");
+  return (
+    <div className="image-preview" aria-live="polite">
+      {status !== "error" && (
+        <img
+          src={proxiedImageUrl(url)}
+          alt="Preview of the linked image"
+          referrerPolicy="no-referrer"
+          className={status === "loaded" ? "loaded" : ""}
+          onLoad={() => setStatus("loaded")}
+          onError={() => setStatus("error")}
+        />
+      )}
+      <span className="image-preview-status">
+        {status === "loading" && "Loading preview..."}
+        {status === "error" && "Couldn't load that image. Check that it's a direct image link."}
+      </span>
+    </div>
+  );
+};
 
 interface PostModalProps {
   isOpen: boolean;
@@ -36,8 +70,8 @@ export const PostModal: React.FC<PostModalProps> = ({ isOpen, onClose }) => {
     (field: keyof PostInput) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       const { value } = e.target;
-      // Price: digits with at most one decimal point and two decimal places.
-      if (field === "price" && !/^\d*\.?\d{0,2}$/.test(value)) return;
+      // Price: up to 9 whole digits ($999,999,999) and at most two decimal places.
+      if (field === "price" && !PRICE_INPUT_PATTERN.test(value)) return;
       setForm((f) => ({ ...f, [field]: value }));
       if (errors[field]) setErrors((errs) => ({ ...errs, [field]: undefined }));
     };
@@ -72,6 +106,13 @@ export const PostModal: React.FC<PostModalProps> = ({ isOpen, onClose }) => {
       setIsSubmitting(false);
     }
   };
+
+  const priceNumber = Number(form.price);
+  const pricePreview =
+    form.price && Number.isFinite(priceNumber) && priceNumber > 0 ? formatPrice(priceNumber) : "";
+
+  // Wait for typing to pause before loading the preview, so we don't fetch every keystroke.
+  const previewUrl = useDebouncedValue(previewableImageUrl(form.imageUrl), 400);
 
   const fieldProps = (field: keyof PostInput) => ({
     id: `${field}-input`,
@@ -110,14 +151,21 @@ export const PostModal: React.FC<PostModalProps> = ({ isOpen, onClose }) => {
         <span className="char-counter">{form.title.length}/{LIMITS.title}</span>
 
         <label htmlFor="price-input" className="sr-only">Price in US dollars</label>
-        <input
-          {...fieldProps("price")}
-          type="text"
-          inputMode="decimal"
-          placeholder="Price ($ Dollar Amount) e.g. 15.00"
-          maxLength={10}
-          autoComplete="off"
-        />
+        <div className="price-field">
+          <input
+            {...fieldProps("price")}
+            type="text"
+            inputMode="decimal"
+            placeholder="Price ($ Dollar Amount) e.g. 15.00"
+            maxLength={12}
+            autoComplete="off"
+          />
+          {pricePreview && (
+            <output htmlFor="price-input" className="price-preview" aria-label="Price as it will appear">
+              {pricePreview}
+            </output>
+          )}
+        </div>
         {fieldError("price")}
 
         <label htmlFor="seller-input" className="sr-only">Seller Name</label>
@@ -141,6 +189,7 @@ export const PostModal: React.FC<PostModalProps> = ({ isOpen, onClose }) => {
           autoComplete="off"
         />
         {fieldError("imageUrl")}
+        {previewUrl && <ImagePreview key={previewUrl} url={previewUrl} />}
 
         <label htmlFor="description-input" className="sr-only">Description</label>
         <textarea
