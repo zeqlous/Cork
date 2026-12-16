@@ -1,113 +1,117 @@
-import React, { useState, useMemo } from "react";
+import React, { useState } from "react";
 import type { Post } from "../types";
-import { Timestamp } from "firebase/firestore";
+import { formatDate, formatPrice, withScheme } from "../lib/format";
 
 interface CardProps {
   item: Post;
+  isOwner: boolean;
+  onDelete: (id: string) => Promise<void>;
 }
 
 const FALLBACK_IMAGE =
   "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='225' viewBox='0 0 300 225'><rect width='100%' height='100%' fill='%232b2b2b'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='monospace' font-size='16'>NO IMAGE</text></svg>";
 
-const getOptimizedUrl = (url?: string): string => {
-  if (!url || !url.trim()) return FALLBACK_IMAGE;
+/**
+ * Routes images through the free weserv.nl proxy, which resizes to 500px and
+ * converts to WebP. Users paste arbitrarily large originals; this makes them far
+ * smaller and avoids mixed-content issues with http:// links.
+ */
+const proxied = (url: string) =>
+  `https://images.weserv.nl/?url=${encodeURIComponent(url)}&w=500&output=webp&q=80`;
 
-  let cleanUrl = url.trim();
-  if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
-    cleanUrl = `https://${cleanUrl}`;
-  }
+const isTouch = typeof window !== "undefined" && window.matchMedia?.("(hover: none)").matches;
+const verb = isTouch ? "Tap" : "Click";
 
-  return `https://images.weserv.nl/?url=${encodeURIComponent(cleanUrl)}&w=500&output=webp&q=80`;
+const CardImage: React.FC<{ url: string | null; title: string }> = ({ url, title }) => {
+  const raw = withScheme(url);
+  // Try the proxy first, then the original URL, then the placeholder.
+  const [attempt, setAttempt] = useState<0 | 1 | 2>(raw ? 0 : 2);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const src = attempt === 0 && raw ? proxied(raw) : attempt === 1 && raw ? raw : FALLBACK_IMAGE;
+
+  return (
+    <div className="image-container">
+      <img
+        src={src}
+        alt={raw ? `Photo of ${title}` : ""}
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        className={isLoaded ? "loaded" : ""}
+        onLoad={() => setIsLoaded(true)}
+        onError={() => setAttempt((a) => (a < 2 ? ((a + 1) as 1 | 2) : 2))}
+      />
+    </div>
+  );
 };
 
-const formatDate = (ts?: Timestamp | Date | number): string => {
-  if (!ts) return "Recently";
-  let dateObj: Date;
-  if (ts instanceof Timestamp) {
-    dateObj = ts.toDate();
-  } else if (ts instanceof Date) {
-    dateObj = ts;
-  } else {
-    dateObj = new Date(ts);
-  }
-  return dateObj.toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-};
+export const Card: React.FC<CardProps> = React.memo(({ item, isOwner, onDelete }) => {
+  const [isFlipped, setIsFlipped] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const toggle = () => setIsFlipped((prev) => !prev);
 
-export const Card: React.FC<CardProps> = React.memo(({ item }) => {
-  // Memoize image URL calculation so reference stays stable between snapshot renders
-  const initialUrl = useMemo(() => getOptimizedUrl(item.imageUrl), [item.imageUrl]);
-  
-  const [imgSrc, setImgSrc] = useState<string>(initialUrl);
-  const [hasTriedRaw, setHasTriedRaw] = useState<boolean>(false);
-  const [isLoaded, setIsLoaded] = useState<boolean>(false);
-  const [isFlipped, setIsFlipped] = useState<boolean>(false);
-
-  const handleError = () => {
-    if (!hasTriedRaw && item.imageUrl && item.imageUrl.trim()) {
-      setHasTriedRaw(true);
-      let rawUrl = item.imageUrl.trim();
-      if (!rawUrl.startsWith("http://") && !rawUrl.startsWith("https://")) {
-        rawUrl = `https://${rawUrl}`;
-      }
-      setImgSrc(rawUrl);
-    } else {
-      setImgSrc(FALLBACK_IMAGE);
+  const handleDelete = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!window.confirm(`Remove "${item.title}" from the board?`)) return;
+    setIsDeleting(true);
+    try {
+      await onDelete(item.id);
+    } catch {
+      setIsDeleting(false);
     }
   };
 
   return (
-    <div
+    <article
       className={`card-container ${isFlipped ? "flipped" : ""}`}
-      onClick={() => setIsFlipped((prev) => !prev)}
-      role="button"
-      tabIndex={0}
+      onClick={toggle}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          setIsFlipped((prev) => !prev);
+          toggle();
         }
       }}
-      aria-label={`Polaroid for ${item.title || "item"}. Click to flip.`}
+      role="button"
+      tabIndex={0}
+      aria-pressed={isFlipped}
+      aria-label={`${item.title}, ${formatPrice(item.price)}. ${isFlipped ? "Showing details" : "Press to show details"}.`}
     >
       <div className="card-inner">
-        {/* FRONT FACE */}
-        <div className="card-face card-front">
-          <div className="image-container">
-            <img
-              src={imgSrc}
-              alt={item.title ? `Image for ${item.title}` : "Item listing"}
-              loading="lazy"
-              decoding="async"
-              className={isLoaded ? "loaded" : ""}
-              onLoad={() => setIsLoaded(true)}
-              onError={handleError}
-            />
-          </div>
-          <h3>{item.title || "Untitled Item"}</h3>
-          <p className="price">{item.price || "$0.00"}</p>
-          <div className="seller">Seller: {item.seller || "Anonymous"}</div>
-          <span className="flip-hint">Click to flip ↺</span>
+        <div className="card-face card-front" aria-hidden={isFlipped}>
+          <CardImage key={item.imageUrl ?? ""} url={item.imageUrl} title={item.title} />
+          <h3>{item.title}</h3>
+          <p className="price">{formatPrice(item.price)}</p>
+          <div className="seller">Seller: {item.seller}</div>
+          <span className="flip-hint">{verb} to flip ↺</span>
         </div>
 
-        {/* BACK FACE */}
-        <div className="card-face card-back">
-          <h3>{item.title || "Untitled Item"}</h3>
+        <div className="card-face card-back" aria-hidden={!isFlipped}>
+          <h3>{item.title}</h3>
           <div className="description">
             <p>{item.description || "No description provided."}</p>
           </div>
           <div className="meta-info">
-            <div>Seller: {item.seller || "Anonymous"}</div>
-            <span className="date">Posted: {formatDate(item.timestamp)}</span>
-            <span className="flip-hint" style={{ display: "block", marginTop: "6px" }}>
-              Click to return ↺
-            </span>
+            <div>Seller: {item.seller}</div>
+            <span className="date">Posted: {formatDate(item.createdAt)}</span>
+            {isOwner && (
+              <button
+                type="button"
+                className="delete-btn"
+                onClick={handleDelete}
+                onKeyDown={(e) => e.stopPropagation()}
+                disabled={isDeleting}
+                tabIndex={isFlipped ? 0 : -1}
+              >
+                {isDeleting ? "Removing..." : "Remove listing"}
+              </button>
+            )}
+            <span className="flip-hint back-hint">{verb} to return ↺</span>
           </div>
         </div>
       </div>
-    </div>
+    </article>
   );
 });
+
+Card.displayName = "Card";

@@ -31,3 +31,6 @@ dist-ssr
 # build outputs
 dist/
 node_modules/
+# Firebase CLI
+.firebaserc
+.firebase/

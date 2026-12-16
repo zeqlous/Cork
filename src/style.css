@@ -32,6 +32,10 @@
 
   /* Modal Overlay */
   --modal-overlay-bg: rgba(40, 40, 40, 0.6);
+
+  /* Feedback */
+  --error-color: #b71c1c;
+  --focus-ring: #1565c0;
 }
 
 body.theme-cyber {
@@ -59,6 +63,8 @@ body.theme-cyber {
   --card-divider: #383c44;
   --card-img-filter: grayscale(10%) contrast(105%);
   --modal-overlay-bg: rgba(0, 0, 0, 0.8);
+  --error-color: #ff6b6b;
+  --focus-ring: #00ff66;
 }
 
 body.theme-darkroom {
@@ -86,6 +92,8 @@ body.theme-darkroom {
   --card-divider: #443e38;
   --card-img-filter: sepia(30%) contrast(105%);
   --modal-overlay-bg: rgba(0, 0, 0, 0.82);
+  --error-color: #ff8a65;
+  --focus-ring: #e5a95d;
 }
 
 * {
@@ -189,7 +197,7 @@ h1 {
 
 /* Modal Overlay & Forms */
 .modal-overlay {
-  display: none;
+  display: flex;
   position: fixed;
   top: 0;
   left: 0;
@@ -199,10 +207,6 @@ h1 {
   z-index: 1000;
   justify-content: center;
   align-items: center;
-}
-
-.modal-overlay.active {
-  display: flex;
 }
 
 .form-container {
@@ -265,20 +269,66 @@ h1 {
 }
 
 .form-error {
-  color: #d32f2f;
+  color: var(--error-color);
   font-size: 0.8rem;
   font-weight: bold;
   margin-bottom: 10px;
 }
 
-.form-container button[type="submit"] {
+.primary-btn,
+.form-container .primary-btn,
+.load-more button {
   background: var(--fab-bg-gradient);
   color: var(--text-main);
   font-weight: bold;
+  font-size: 0.85rem;
   text-transform: uppercase;
   cursor: pointer;
+  border: 2px solid var(--ui-border);
   box-shadow: 2px 2px 0px var(--ui-shadow);
   margin-top: 5px;
+  padding: 10px 16px;
+}
+
+.primary-btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.primary-btn:active:not(:disabled),
+.load-more button:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0px var(--ui-shadow);
+}
+
+.modal-header .close-btn {
+  width: auto;
+  margin: 0;
+  padding: 0 8px;
+  background: var(--ui-border);
+}
+
+.field-error {
+  display: block;
+  color: var(--error-color);
+  font-size: 0.75rem;
+  font-weight: bold;
+  margin: -6px 0 8px;
+}
+
+.form-container [aria-invalid="true"] {
+  border-color: var(--error-color);
+}
+
+/* Keyboard focus rings (inputs above set outline: none for mouse users) */
+:focus-visible,
+.top-bar input:focus-visible,
+.top-bar select:focus-visible,
+.form-container input:focus-visible,
+.form-container textarea:focus-visible,
+.form-container button:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 /* Board Layout */
@@ -454,6 +504,97 @@ h1 {
   margin-bottom: 8px;
 }
 
+/* Back-face hint sits under the meta block */
+.back-hint {
+  display: block;
+  margin-top: 6px;
+}
+
+/* Owner-only delete button on the back of a card */
+.delete-btn {
+  display: block;
+  margin-top: 8px;
+  padding: 4px 8px;
+  font-size: 0.7rem;
+  font-weight: bold;
+  text-transform: uppercase;
+  color: var(--error-color);
+  background: transparent;
+  border: 1px solid var(--error-color);
+  cursor: pointer;
+}
+
+.delete-btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* Loading skeletons */
+.card-skeleton {
+  min-height: 330px;
+  background: var(--card-bg);
+  border: 2px solid var(--card-border);
+  box-shadow: 4px 4px 0px var(--card-shadow);
+  position: relative;
+  overflow: hidden;
+}
+
+.card-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, var(--ui-highlight) 50%, transparent 100%);
+  transform: translateX(-100%);
+  animation: shimmer 1.4s infinite;
+}
+
+@keyframes shimmer {
+  to { transform: translateX(100%); }
+}
+
+/* Empty / error states */
+.status-panel {
+  max-width: 460px;
+  margin: 40px auto;
+  padding: 20px;
+  text-align: center;
+  background: var(--ui-bg-gradient);
+  border: 2px solid var(--ui-border);
+  box-shadow: inset 1px 1px 0px var(--ui-highlight), 3px 3px 0px var(--ui-shadow);
+}
+
+.status-panel h2 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  text-transform: uppercase;
+  color: var(--text-heading);
+}
+
+.status-panel p {
+  margin: 0 0 12px;
+  font-size: 0.85rem;
+}
+
+/* Pagination */
+.load-more {
+  display: flex;
+  justify-content: center;
+  margin: 24px auto 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-inner,
+  .image-container img,
+  .fab,
+  .fab-help {
+    transition: none;
+  }
+
+  .card-skeleton::after {
+    animation: none;
+  }
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -502,7 +643,8 @@ h1 {
   }
 
   /* Adjust card container proportions for 2-column mobile layout */
-  .card-container {
+  .card-container,
+  .card-skeleton {
     min-height: 250px;
   }
 
@@ -528,4 +670,8 @@ h1 {
 
   .fab { right: 15px; }
   .fab-help { left: 15px; }
+}
+/* Keep the floating buttons from covering the last row of cards */
+main {
+  padding-bottom: 80px;
 }

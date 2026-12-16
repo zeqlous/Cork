@@ -1,0 +1,68 @@
+rules_version = '2';
+
+// Cork security rules.
+// The client-side validation in src/lib/validatePost.ts mirrors these limits for UX,
+// but these rules are the actual enforcement: anything the browser skips is rejected here.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOptionalString(v, maxLen) {
+      return v is string && v.size() <= maxLen;
+    }
+
+    function isValidImageUrl(v) {
+      return v == null || (v is string && v.size() <= 500 && v.matches('^https://.+'));
+    }
+
+    // Users may create at most one post per 30 seconds. Each post must be written
+    // in the same batch as an update to users/{uid}.lastPostAt = request.time.
+    function rateLimitOk(uid) {
+      let userPath = /databases/$(database)/documents/users/$(uid);
+      return getAfter(userPath).data.lastPostAt == request.time
+        && (!exists(userPath)
+            || request.time > get(userPath).data.lastPostAt + duration.value(30, 's'));
+    }
+
+    match /items/{itemId} {
+      allow read: if true;
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(
+             ['title', 'price', 'description', 'seller', 'imageUrl', 'timestamp', 'ownerId'])
+        && request.resource.data.keys().hasAll(
+             ['title', 'price', 'description', 'seller', 'imageUrl', 'timestamp', 'ownerId'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 1
+        && request.resource.data.title.size() <= 50
+        && (request.resource.data.price is number)
+        && request.resource.data.price > 0
+        && request.resource.data.price <= 1000000
+        && isOptionalString(request.resource.data.description, 175)
+        && isOptionalString(request.resource.data.seller, 32)
+        && isValidImageUrl(request.resource.data.imageUrl)
+        && request.resource.data.timestamp == request.time
+        && request.resource.data.ownerId == request.auth.uid
+        && rateLimitOk(request.auth.uid);
+
+      allow update: if false;
+
+      allow delete: if signedIn()
+        && resource.data.get('ownerId', null) == request.auth.uid;
+    }
+
+    match /users/{uid} {
+      // Private bookkeeping for rate limiting; only the owner can touch it,
+      // and only to stamp the current server time.
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['lastPostAt'])
+        && request.resource.data.lastPostAt == request.time;
+      allow delete: if false;
+    }
+  }
+}
