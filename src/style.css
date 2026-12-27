@@ -5,7 +5,8 @@
  */
 
 /* Classic Metallic: brushed steel with dark magnets */
-:root {
+:root,
+.theme-default {
   color-scheme: light;
 
   --board: #b4bbc0;
@@ -46,7 +47,7 @@
 }
 
 /* Corkboard: natural cork, walnut, cream card, red pushpins */
-body.theme-corkboard {
+.theme-corkboard {
   --board: #c99f69;
   --board-image: url("./assets/textures/cork.svg");
   --bar: #35241a;
@@ -72,7 +73,7 @@ body.theme-corkboard {
 }
 
 /* Green Felt: a noticeboard with brass tacks */
-body.theme-felt {
+.theme-felt {
   --board: #28574a;
   --board-image: url("./assets/textures/felt.svg");
   --bar: #132b24;
@@ -98,7 +99,7 @@ body.theme-felt {
 }
 
 /* Linen: a pale fabric board with ink-blue pins */
-body.theme-linen {
+.theme-linen {
   --board: #ddd5c6;
   --board-image: url("./assets/textures/linen.svg");
   --bar: #fbf9f5;
@@ -124,7 +125,7 @@ body.theme-linen {
 }
 
 /* Vintage Darkroom: burnt cork under a red safelight */
-body.theme-darkroom {
+.theme-darkroom {
   color-scheme: dark;
   --board: #261a15;
   --board-image: radial-gradient(ellipse 90% 620px at 50% 0, rgba(206, 58, 36, 0.3), transparent 75%),
@@ -154,7 +155,7 @@ body.theme-darkroom {
 }
 
 /* Cyber Pegboard: perforated graphite with green pegs */
-body.theme-cyber {
+.theme-cyber {
   color-scheme: dark;
   --board: #1a1e26;
   --board-image: radial-gradient(circle at 50% 50%, #0b0d11 0 2.5px, #2a303b 3px 3.5px, transparent 4px);
@@ -216,7 +217,6 @@ body {
 
 button,
 input,
-select,
 textarea {
   font: inherit;
   color: inherit;
@@ -336,7 +336,7 @@ h3 {
 }
 
 .site-header input,
-.site-header select {
+.site-header .select-btn {
   height: 40px;
   border: 1px solid var(--bar-line);
   border-radius: var(--radius);
@@ -351,16 +351,6 @@ h3 {
 .search input::placeholder {
   color: var(--bar-muted);
   opacity: 1;
-}
-
-.site-header select {
-  padding: 0 8px;
-  font-size: 0.9rem;
-}
-
-.site-header option {
-  color: var(--paper-text);
-  background: var(--paper);
 }
 
 .account {
@@ -453,6 +443,96 @@ h3 {
 .primary-btn:hover:not(:disabled),
 .secondary-btn:hover:not(:disabled) {
   filter: brightness(1.08);
+}
+
+/* ---------- Drop-downs ---------- */
+
+.select {
+  position: relative;
+}
+
+.select-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0 8px 0 12px;
+  text-align: left;
+}
+
+.select.inline {
+  font-size: 0.9rem;
+}
+
+.select-prefix {
+  color: var(--bar-muted);
+}
+
+.select-value {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select-btn .icon {
+  transition: rotate 0.15s;
+}
+
+.select-btn[aria-expanded="true"] .icon {
+  rotate: 180deg;
+}
+
+.select-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 200;
+  width: max-content;
+  min-width: 100%;
+  max-width: calc(100vw - 2 * var(--gutter));
+  max-height: 320px;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--paper-line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--paper-text);
+  box-shadow: 0 12px 32px rgba(var(--shadow), 0.4);
+}
+
+.select-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.select-list li.active {
+  background: var(--paper-line);
+}
+
+.select-list [aria-selected="true"] {
+  font-weight: 650;
+}
+
+.select-list .icon {
+  color: var(--paper-accent);
+}
+
+/* A tiny board with one pin. The theme class on it supplies the colors. */
+.swatch {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1px solid rgba(128, 128, 128, 0.6);
+  border-radius: 5px;
+  background: radial-gradient(circle, var(--pin) 0 3.5px, transparent 4px) var(--board);
 }
 
 /* ---------- Board ---------- */
@@ -880,6 +960,7 @@ main {
   background: var(--paper-line);
 }
 
+.field-label,
 .form-container form > label:not(.drop-zone, .check-row) {
   display: block;
   margin: 14px 0 5px;
@@ -889,7 +970,7 @@ main {
 
 .form-container input:not([type="checkbox"]),
 .form-container textarea,
-.form-container select {
+.form-container .select-btn {
   width: 100%;
   min-height: 42px;
   padding: 8px 12px;
@@ -1083,9 +1164,13 @@ main {
     margin-left: auto;
   }
 
-  .toolbar select {
+  .toolbar .select {
     flex: 1 1 0;
     min-width: 0;
+  }
+
+  .select-prefix {
+    display: none;
   }
 
   .filter-bar {

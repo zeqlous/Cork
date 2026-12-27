@@ -10,6 +10,7 @@ import { doc, getDoc, onSnapshot, runTransaction, serverTimestamp } from "fireba
 import { auth, db } from "../firebase";
 import { containsProfanity } from "../utils/wordFilter";
 import { errorCode } from "./errorCode";
+import { recallMember, rememberMember } from "./rememberedMember";
 
 // Firebase's password sign-in wants an email address, so each username gets an
 // internal one. ".invalid" is reserved and can never receive mail. The same
@@ -20,7 +21,9 @@ const INVITE_CODE = /^[a-z0-9-]{4,40}$/;
 export const MIN_PASSWORD = 8;
 
 export type Session =
-  | { status: "loading" | "visitor" }
+  /** username: who was signed in last time, until Firebase confirms it. */
+  | { status: "loading"; username: string | null }
+  | { status: "visitor" }
   /** needsInvite: signed in, but the account never finished joining with an invite code. */
   | { status: "member" | "needsInvite"; uid: string; username: string; isAdmin: boolean };
 
@@ -126,6 +129,12 @@ export const finishJoining = async (inviteCode: string): Promise<void> => {
 
 export const signOut = (): Promise<void> => firebaseSignOut(auth);
 
+/** What to show before Firebase has answered. */
+export const initialSession = (): Session => ({
+  status: "loading",
+  username: recallMember()?.username ?? null,
+});
+
 /** Follows who is signed in and whether they are a member. */
 export const subscribeToSession = (onChange: (session: Session) => void): (() => void) => {
   let stopMember = () => {};
@@ -134,17 +143,25 @@ export const subscribeToSession = (onChange: (session: Session) => void): (() =>
     stopMember = () => {};
     // Browsers that used the old listing board may still hold an anonymous session.
     if (!user || user.isAnonymous) {
+      rememberMember(null);
       onChange({ status: "visitor" });
       return;
     }
 
     const base = { uid: user.uid, username: usernameOf(user) };
-    let isAdmin = false;
-    let status: "member" | "needsInvite" | null = null;
+    // Signed in for certain. If this is who was here last time, there's no need to wait
+    // for the database before showing it; the reads below correct anything out of date.
+    const recalled = recallMember();
+    const isKnown = recalled?.uid === user.uid;
+    let isAdmin = isKnown && recalled.isAdmin;
+    let status: "member" | "needsInvite" | null = isKnown ? "member" : null;
     let stopped = false;
     const emit = () => {
-      if (status && !stopped) onChange({ ...base, status, isAdmin });
+      if (!status || stopped) return;
+      rememberMember(status === "member" ? { ...base, isAdmin } : null);
+      onChange({ ...base, status, isAdmin });
     };
+    emit();
     getDoc(doc(db, "admins", user.uid)).then(
       (snap) => {
         isAdmin = snap.exists();

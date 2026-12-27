@@ -11,6 +11,8 @@ const PATHS = {
   search: "M13.5 8.5a5 5 0 1 1-10 0a5 5 0 0 1 10 0M17.571 17.5L12 12",
   cross: "m15.5 15.5l-10-10m10 0l-10 10",
   link: "m9.5 7.5l1-1a2.828 2.828 0 1 1 4 4l-1 1m-3 3l-1 1a2.828 2.828 0 1 1-4-4l1-1m1 3l5-5",
+  chevron: "m14.5 8.5l-4 4l-4-4",
+  check: "m5.5 11.5l3 3l8.028-8",
 } as const;
 
 /** Decorative line icon. The control around it carries the accessible name. */

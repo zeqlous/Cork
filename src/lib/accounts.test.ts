@@ -5,6 +5,8 @@ const fns = vi.hoisted(() => ({
   deleteUser: vi.fn(),
   signInWith: vi.fn(),
   getDoc: vi.fn(),
+  onAuthStateChanged: vi.fn(),
+  onSnapshot: vi.fn(),
   runTransaction: vi.fn(),
 }));
 vi.mock("../firebase", () => ({ db: {}, auth: {} }));
@@ -12,21 +14,22 @@ vi.mock("firebase/auth", () => ({
   createUserWithEmailAndPassword: fns.createUser,
   deleteUser: fns.deleteUser,
   signInWithEmailAndPassword: fns.signInWith,
-  onAuthStateChanged: vi.fn(),
+  onAuthStateChanged: fns.onAuthStateChanged,
   signOut: vi.fn(),
 }));
 vi.mock("firebase/firestore", () => ({
   doc: vi.fn(),
   getDoc: fns.getDoc,
-  onSnapshot: vi.fn(),
+  onSnapshot: fns.onSnapshot,
   runTransaction: fns.runTransaction,
   serverTimestamp: vi.fn(),
 }));
 
-const { signIn, signUp, usernameError } = await import("./accounts");
+const { initialSession, signIn, signUp, subscribeToSession, usernameError } = await import("./accounts");
 const user = { uid: "1", email: "ana@users.cork.invalid" };
 
 beforeEach(() => {
+  localStorage.clear();
   vi.resetAllMocks();
   fns.createUser.mockResolvedValue({ user });
   fns.signInWith.mockResolvedValue({ user });
@@ -79,5 +82,50 @@ describe("signIn", () => {
   it("doesn't say which part was wrong", async () => {
     fns.signInWith.mockRejectedValue({ code: "auth/invalid-credential" });
     await expect(signIn("ana", "nope")).rejects.toThrow("Wrong username or password.");
+  });
+});
+
+describe("staying signed in", () => {
+  /** Reloads the page: Firebase reports `who`, and the database answers only if told to. */
+  const visit = (who: object | null, memberExists?: boolean) => {
+    const seen = vi.fn();
+    fns.getDoc.mockReturnValue(new Promise(() => {}));
+    fns.onSnapshot.mockImplementation((_ref, onData) => {
+      if (memberExists !== undefined) {
+        onData({ exists: () => memberExists, metadata: { fromCache: false } });
+      }
+      return () => {};
+    });
+    fns.onAuthStateChanged.mockImplementation((_auth, onUser) => {
+      onUser(who);
+      return () => {};
+    });
+    subscribeToSession(seen)();
+    return seen;
+  };
+
+  it("shows a returning member without waiting for the database", () => {
+    expect(initialSession()).toEqual({ status: "loading", username: null });
+    visit(user, true);
+    expect(initialSession()).toEqual({ status: "loading", username: "ana" });
+    expect(visit(user)).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "member", username: "ana" })
+    );
+  });
+
+  it("waits for the database when a different account is signed in", () => {
+    visit(user, true);
+    expect(visit({ uid: "2", email: "ben@users.cork.invalid" })).not.toHaveBeenCalled();
+  });
+
+  it("forgets the member after signing out, or if they are no longer one", () => {
+    visit(user, true);
+    expect(visit(user, false)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: "needsInvite" })
+    );
+    expect(initialSession()).toEqual({ status: "loading", username: null });
+    visit(user, true);
+    expect(visit(null)).toHaveBeenCalledWith({ status: "visitor" });
+    expect(initialSession()).toEqual({ status: "loading", username: null });
   });
 });

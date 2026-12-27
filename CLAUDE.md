@@ -27,6 +27,7 @@ npm run build       # typecheck + production build into dist/
 
 - `src/firebase.ts`: Firebase app, Firestore, Auth, emulator switch.
 - `src/lib/accounts.ts`: sign up, sign in, and the `Session` the UI follows. Usernames map to `<name>@users.cork.invalid`, which is internal and never shown.
+- `src/lib/rememberedMember.ts`: last signed-in member, so the page can show them at once. Display only; Firebase holds the real login.
 - `src/lib/pins.ts`: pins, pictures, likes, and reports.
 - `src/lib/board.ts`: freeze state and the over-quota check.
 - `src/lib/shrinkImage.ts`: re-encodes uploads to at most 300 KB, which also strips EXIF.
@@ -35,7 +36,7 @@ npm run build       # typecheck + production build into dist/
 - `src/lib/pinLink.ts`: `#pin=<id>` links. The address bar decides which pin is open at full size.
 - `src/lib/examplePins.ts`: built-in pins that fill a quiet board. Never stored in Firestore. Pictures must be public domain or CC0, never AI-generated, and listed in `src/assets/examples/README.md`. Icons come from System UIcons (public domain).
 - `src/utils/wordFilter.ts` + `blockedWords.ts`: client-side profanity check. UX only; it isn't enforced by the rules.
-- `src/components/`: `Card`, `PinImage`, `PinModal`, `AccountModal`, `AskModal` (confirm and report), `FilterBar`, `HelpModal`, `Modal` (shared accessible dialog shell), `Icon`, `ErrorBoundary`.
+- `src/components/`: `Card`, `PinImage`, `PinModal`, `AccountModal`, `AskModal` (confirm and report), `FilterBar`, `HelpModal`, `Modal` (shared accessible dialog shell), `Icon`, `Select` (themed drop-down; use it instead of `<select>`), `ErrorBoundary`.
 - `firestore.rules`: the real enforcement. Deploy with `firebase deploy --only firestore:rules`.
 - `tests/firestore.rules.test.ts`: tests for the rules.
 

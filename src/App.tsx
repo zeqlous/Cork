@@ -1,6 +1,6 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import type { Pin, SortOption } from "./types";
-import { signOut, subscribeToSession, type Session } from "./lib/accounts";
+import { initialSession, signOut, subscribeToSession, type Session } from "./lib/accounts";
 import { isOverQuota, subscribeToFreeze, type FreezeReason } from "./lib/board";
 import { errorCode } from "./lib/errorCode";
 import { examplesFor } from "./lib/examplePins";
@@ -17,7 +17,7 @@ import {
   subscribeToPins,
   subscribeToReports,
 } from "./lib/pins";
-import { THEMES, applyTheme, isTheme, loadTheme, type Theme } from "./lib/theme";
+import { THEMES, applyTheme, loadTheme, type Theme } from "./lib/theme";
 import { AccountModal } from "./components/AccountModal";
 import { AskModal } from "./components/AskModal";
 import { Card } from "./components/Card";
@@ -27,6 +27,7 @@ import { Icon } from "./components/Icon";
 import { Modal } from "./components/Modal";
 import { PinImage } from "./components/PinImage";
 import { PinModal } from "./components/PinModal";
+import { Select } from "./components/Select";
 
 type Status = "loading" | "ready" | "error" | "frozen";
 type Dialog = "help" | "account" | "pin" | null;
@@ -36,6 +37,17 @@ const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: "oldest", label: "Oldest" },
   { value: "mostLiked", label: "Most liked" },
 ];
+
+// Each theme is shown with its own board and pin colors.
+const THEME_OPTIONS = THEMES.map((t) => ({
+  ...t,
+  adornment: (
+    <span
+      className={`swatch ${t.value === "default" ? "theme-default" : t.value}`}
+      aria-hidden="true"
+    />
+  ),
+}));
 
 const FREEZE_MESSAGES: Record<Exclude<FreezeReason, null>, string> = {
   full: "The board is full, so it's frozen. You can still look around.",
@@ -63,7 +75,7 @@ export const App: React.FC = () => {
   const [retryKey, setRetryKey] = useState(0);
   const [freeze, setFreeze] = useState<FreezeReason>(null);
 
-  const [session, setSession] = useState<Session>({ status: "loading" });
+  const [session, setSession] = useState<Session>(initialSession);
   const [myLikes, setMyLikes] = useState(NO_LIKES);
   const [reports, setReports] = useState(NO_REPORTS);
 
@@ -82,6 +94,8 @@ export const App: React.FC = () => {
 
   const member = session.status === "member" ? session : null;
   const uid = member?.uid ?? null;
+  const shownName = session.status === "visitor" ? null : session.username;
+  const isSigningIn = session.status === "loading";
   const isAdmin = member?.isAdmin ?? false;
 
   useEffect(() => applyTheme(theme), [theme]);
@@ -187,11 +201,16 @@ export const App: React.FC = () => {
   const startPin = () => {
     if (freeze) setNotice(FREEZE_MESSAGES[freeze]);
     else if (member) setDialog("pin");
-    else openAccount(true);
+    else if (isSigningIn) {
+      // Opens as soon as we know whether this is a member (the form) or not (sign in).
+      setPinAfterSignIn(true);
+      setDialog("pin");
+    } else openAccount(true);
   };
 
   const handleLike = useCallback(
     async (pin: Pin, liked: boolean) => {
+      if (isSigningIn) return setNotice("Still signing you in. Try again in a moment.");
       if (!uid) return openAccount(false);
       try {
         await setLiked(pin.id, uid, liked);
@@ -199,7 +218,7 @@ export const App: React.FC = () => {
         setNotice(failureMessage(err, "Couldn't save that like. Please try again."));
       }
     },
-    [uid, openAccount]
+    [uid, isSigningIn, openAccount]
   );
 
   const askRemove = useCallback((pin: Pin) => setAsking({ action: "remove", pin }), []);
@@ -274,9 +293,7 @@ export const App: React.FC = () => {
           </div>
 
           <div className="account">
-            {(session.status === "member" || session.status === "needsInvite") && (
-              <span className="account-name">{session.username}</span>
-            )}
+            {shownName && <span className="account-name">{shownName}</span>}
             {session.status === "visitor" && (
               <button type="button" className="bar-btn" onClick={() => openAccount(false)}>
                 Sign in
@@ -287,8 +304,13 @@ export const App: React.FC = () => {
                 Finish joining
               </button>
             )}
-            {(session.status === "member" || session.status === "needsInvite") && (
-              <button type="button" className="bar-btn" onClick={() => void signOut()}>
+            {shownName && (
+              <button
+                type="button"
+                className="bar-btn"
+                disabled={isSigningIn}
+                onClick={() => void signOut()}
+              >
                 Sign out
               </button>
             )}
@@ -313,35 +335,8 @@ export const App: React.FC = () => {
             loadedCount={pins.length + examples.length}
           />
 
-          <label htmlFor="sort-select" className="sr-only">
-            Sort pins
-          </label>
-          <select
-            id="sort-select"
-            value={sortMode}
-            onChange={(e) => setSortMode(e.target.value as SortOption)}
-          >
-            {SORT_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                Sort: {o.label}
-              </option>
-            ))}
-          </select>
-
-          <label htmlFor="theme-select" className="sr-only">
-            Select theme
-          </label>
-          <select
-            id="theme-select"
-            value={theme}
-            onChange={(e) => isTheme(e.target.value) && setTheme(e.target.value)}
-          >
-            {THEMES.map((t) => (
-              <option key={t.value} value={t.value}>
-                Theme: {t.label}
-              </option>
-            ))}
-          </select>
+          <Select label="Sort" inline value={sortMode} options={SORT_OPTIONS} onChange={setSortMode} />
+          <Select label="Theme" inline value={theme} options={THEME_OPTIONS} onChange={setTheme} />
         </div>
       </header>
 
@@ -442,7 +437,7 @@ export const App: React.FC = () => {
       </footer>
 
       {dialog === "pin" && member && <PinModal author={member} onClose={() => setDialog(null)} />}
-      {dialog === "account" && (
+      {(dialog === "account" || (dialog === "pin" && !member && !isSigningIn)) && (
         <AccountModal
           needsInvite={session.status === "needsInvite"}
           onClose={() => setDialog(null)}

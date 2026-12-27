@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import type { Category, PinInput } from "../types";
+import type { PinInput } from "../types";
 import { errorCode } from "../lib/errorCode";
 import { previewableImageUrl, proxiedImageUrl } from "../lib/format";
 import { createPin, type Author } from "../lib/pins";
 import { PictureError, shrinkImage } from "../lib/shrinkImage";
 import { CATEGORIES, LIMITS, validatePin, type PinErrors } from "../lib/validatePin";
 import { Modal } from "./Modal";
+import { Select } from "./Select";
 
 interface PinModalProps {
   author: Author;
@@ -231,18 +232,12 @@ export const PinModal: React.FC<PinModalProps> = ({ author, onClose }) => {
         <input type="text" {...textProps("title")} />
         {fieldError("title")}
 
-        <label htmlFor="category-input">Category</label>
-        <select
-          id="category-input"
+        <Select
+          label="Category"
           value={form.category}
-          onChange={(e) => set("category", e.target.value as Category)}
-        >
-          {CATEGORIES.map((c) => (
-            <option key={c.value} value={c.value}>
-              {c.label}
-            </option>
-          ))}
-        </select>
+          options={CATEGORIES}
+          onChange={(category) => set("category", category)}
+        />
 
         {form.category === "games" && (
           <>
