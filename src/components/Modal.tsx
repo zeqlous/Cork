@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef } from "react";
+import { Icon } from "./Icon";
 
 interface ModalProps {
   isOpen: boolean;
@@ -86,7 +87,7 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, 
         <div className="modal-header">
           <h2 id={titleId}>{title}</h2>
           <button type="button" className="close-btn" onClick={onClose} aria-label="Close">
-            &times;
+            <Icon name="cross" />
           </button>
         </div>
         {children}

@@ -44,7 +44,8 @@ export const PinImage: React.FC<PinImageProps> = ({ pin, width = 500 }) => {
   }, [isNear, pin.id, pin.source]);
 
   const linkUrl = isNear && pin.imageUrl ? proxiedImageUrl(pin.imageUrl, width) : null;
-  const src = pin.source === "upload" ? uploadUrl : linkUrl;
+  const src =
+    pin.source === "upload" ? uploadUrl : pin.source === "example" ? pin.imageUrl : linkUrl;
 
   return (
     <div ref={boxRef} className="image-container">

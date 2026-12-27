@@ -18,7 +18,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => (
         and credit, or open the picture full size.
       </li>
       <li>
-        <strong>Pin something:</strong> Press <strong>+</strong>. You'll need an account, which
+        <strong>Pin something:</strong> Press <strong>Pin something</strong>. You'll need an account, which
         takes a username, a password, and an invite code from the site owner.
       </li>
       <li>

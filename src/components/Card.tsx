@@ -1,7 +1,8 @@
 import React, { useRef, useState } from "react";
 import type { Pin } from "../types";
-import { formatDate } from "../lib/format";
+import { creditLine, formatDate } from "../lib/format";
 import { CATEGORIES } from "../lib/validatePin";
+import { Icon } from "./Icon";
 import { PinImage } from "./PinImage";
 
 interface CardProps {
@@ -23,6 +24,7 @@ const categoryLabel = (pin: Pin) =>
 
 export const Card: React.FC<CardProps> = React.memo(
   ({ pin, isLiked, canRemove, canReport, reportCount, onLike, onView, onReport, onRemove }) => {
+    const isExample = pin.source === "example";
     const [isFlipped, setIsFlipped] = useState(false);
     const [isBusy, setIsBusy] = useState(false);
     const frontFlip = useRef<HTMLButtonElement>(null);
@@ -60,19 +62,21 @@ export const Card: React.FC<CardProps> = React.memo(
             <p className="tag">{categoryLabel(pin)}</p>
             {reportCount > 0 && <p className="report-flag">Reported: {reportCount}</p>}
             <div className="card-footer">
-              <span className="pinned-by">{pin.username}</span>
-              <button
-                type="button"
-                className="like-btn"
-                aria-pressed={isLiked}
-                aria-label={`Like ${pin.title}, ${pin.likes} so far`}
-                disabled={isBusy}
-                onClick={() => run(() => onLike(pin, !isLiked))}
-              >
-                {isLiked ? "♥" : "♡"} {pin.likes}
-              </button>
+              <span className="pinned-by">{isExample ? "Example" : pin.username}</span>
+              {!isExample && (
+                <button
+                  type="button"
+                  className="like-btn"
+                  aria-pressed={isLiked}
+                  aria-label={`Like ${pin.title}, ${pin.likes} so far`}
+                  disabled={isBusy}
+                  onClick={() => run(() => onLike(pin, !isLiked))}
+                >
+                  <Icon name="heart" /> {pin.likes}
+                </button>
+              )}
               <button ref={frontFlip} type="button" className="flip-btn" onClick={flipWithButton}>
-                Flip<span className="sr-only"> {pin.title}</span> ↺
+                <Icon name="refresh" /> Flip<span className="sr-only"> {pin.title}</span>
               </button>
             </div>
           </div>
@@ -83,9 +87,12 @@ export const Card: React.FC<CardProps> = React.memo(
               <p>{pin.caption || "No caption."}</p>
             </div>
             <div className="meta-info">
-              <div>Pinned by {pin.username}</div>
-              <div>{pin.madeByMe ? "Their own work" : `Credit: ${pin.credit}`}</div>
-              <div>{formatDate(pin.createdAt)}</div>
+              <div>{creditLine(pin)}</div>
+              <div>
+                {isExample
+                  ? "Example pin"
+                  : `Pinned by ${pin.username}, ${formatDate(pin.createdAt)}`}
+              </div>
             </div>
             <div className="card-actions">
               <button type="button" onClick={() => onView(pin)}>
@@ -107,7 +114,7 @@ export const Card: React.FC<CardProps> = React.memo(
                 </button>
               )}
               <button ref={backFlip} type="button" className="flip-btn" onClick={flipWithButton}>
-                Flip back ↺
+                <Icon name="refresh" /> Flip back
               </button>
             </div>
           </div>

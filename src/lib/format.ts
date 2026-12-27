@@ -1,3 +1,8 @@
+import type { Pin } from "../types";
+
+export const creditLine = (pin: Pin): string =>
+  pin.madeByMe ? "Own work" : `Credit: ${pin.credit}`;
+
 export const formatDate = (millis: number | null): string => {
   if (millis == null) return "Just now";
   return new Date(millis).toLocaleDateString(undefined, {

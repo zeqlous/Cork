@@ -3,7 +3,9 @@ import type { Pin, SortOption } from "./types";
 import { signOut, subscribeToSession, type Session } from "./lib/accounts";
 import { isOverQuota, subscribeToFreeze, type FreezeReason } from "./lib/board";
 import { errorCode } from "./lib/errorCode";
+import { examplesFor } from "./lib/examplePins";
 import { NO_FILTERS, countActiveFilters, filterAndSort, type FilterState } from "./lib/filterAndSort";
+import { creditLine, formatDate } from "./lib/format";
 import {
   PAGE_SIZE,
   deletePin,
@@ -18,6 +20,7 @@ import { AccountModal } from "./components/AccountModal";
 import { Card } from "./components/Card";
 import { FilterBar } from "./components/FilterBar";
 import { HelpModal } from "./components/HelpModal";
+import { Icon } from "./components/Icon";
 import { Modal } from "./components/Modal";
 import { PinImage } from "./components/PinImage";
 import { PinModal } from "./components/PinModal";
@@ -117,9 +120,17 @@ export const App: React.FC = () => {
     return () => clearTimeout(id);
   }, [notice]);
 
+  // A quiet board is topped up with examples, always after the real pins.
+  const examples = useMemo(
+    () => (status === "ready" ? examplesFor(pins.length) : []),
+    [status, pins.length]
+  );
   const visiblePins = useMemo(
-    () => filterAndSort(pins, deferredSearch, sortMode, filters, uid),
-    [pins, deferredSearch, sortMode, filters, uid]
+    () =>
+      [pins, examples].flatMap((group) =>
+        filterAndSort(group, deferredSearch, sortMode, filters, uid)
+      ),
+    [pins, examples, deferredSearch, sortMode, filters, uid]
   );
 
   const openAccount = useCallback((thenPin: boolean) => {
@@ -197,89 +208,112 @@ export const App: React.FC = () => {
 
   return (
     <>
-      <header>
-        <h1>Cork</h1>
-        <p className="tagline">A shared wall for cool things</p>
-      </header>
+      <header className="site-header">
+        <div className="header-row">
+          <a className="brand" href={import.meta.env.BASE_URL}>
+            <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />
+            <div>
+              <h1>Cork</h1>
+              <p className="tagline">A shared wall for cool things</p>
+            </div>
+          </a>
 
-      <div className="top-bar" role="search">
-        <label htmlFor="search-input" className="sr-only">
-          Search pins
-        </label>
-        <input
-          id="search-input"
-          type="search"
-          placeholder="Search titles, games, people..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-        />
+          <div className="search" role="search">
+            <label htmlFor="search-input" className="sr-only">
+              Search pins
+            </label>
+            <Icon name="search" />
+            <input
+              id="search-input"
+              type="search"
+              placeholder="Search titles, games, people"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
 
-        <label htmlFor="sort-select" className="sr-only">
-          Sort pins
-        </label>
-        <select
-          id="sort-select"
-          value={sortMode}
-          onChange={(e) => setSortMode(e.target.value as SortOption)}
-        >
-          {SORT_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              Sort by: {o.label}
-            </option>
-          ))}
-        </select>
-
-        <label htmlFor="theme-select" className="sr-only">
-          Select theme
-        </label>
-        <select
-          id="theme-select"
-          value={theme}
-          onChange={(e) => isTheme(e.target.value) && setTheme(e.target.value)}
-        >
-          {THEMES.map((t) => (
-            <option key={t.value} value={t.value}>
-              Theme: {t.label}
-            </option>
-          ))}
-        </select>
-
-        <div className="account">
-          {session.status === "visitor" && (
-            <button type="button" className="chip" onClick={() => openAccount(false)}>
-              Sign in
-            </button>
-          )}
-          {session.status === "needsInvite" && (
-            <button type="button" className="chip" onClick={() => openAccount(false)}>
-              Finish joining
-            </button>
-          )}
-          {(session.status === "member" || session.status === "needsInvite") && (
-            <>
+          <div className="account">
+            {(session.status === "member" || session.status === "needsInvite") && (
               <span className="account-name">{session.username}</span>
-              <button type="button" className="chip" onClick={() => void signOut()}>
+            )}
+            {session.status === "visitor" && (
+              <button type="button" className="bar-btn" onClick={() => openAccount(false)}>
+                Sign in
+              </button>
+            )}
+            {session.status === "needsInvite" && (
+              <button type="button" className="bar-btn" onClick={() => openAccount(false)}>
+                Finish joining
+              </button>
+            )}
+            {(session.status === "member" || session.status === "needsInvite") && (
+              <button type="button" className="bar-btn" onClick={() => void signOut()}>
                 Sign out
               </button>
-            </>
-          )}
+            )}
+          </div>
+
+          <button
+            type="button"
+            className="primary-btn pin-btn"
+            onClick={startPin}
+            disabled={status === "frozen"}
+          >
+            <Icon name="plus" /> Pin something
+          </button>
         </div>
 
-        <FilterBar
-          value={filters}
-          onChange={setFilters}
-          canFilterMine={member !== null}
-          resultCount={visiblePins.length}
-          loadedCount={pins.length}
-        />
-      </div>
+        <div className="toolbar">
+          <FilterBar
+            value={filters}
+            onChange={setFilters}
+            canFilterMine={member !== null}
+            resultCount={visiblePins.length}
+            loadedCount={pins.length + examples.length}
+          />
+
+          <label htmlFor="sort-select" className="sr-only">
+            Sort pins
+          </label>
+          <select
+            id="sort-select"
+            value={sortMode}
+            onChange={(e) => setSortMode(e.target.value as SortOption)}
+          >
+            {SORT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                Sort: {o.label}
+              </option>
+            ))}
+          </select>
+
+          <label htmlFor="theme-select" className="sr-only">
+            Select theme
+          </label>
+          <select
+            id="theme-select"
+            value={theme}
+            onChange={(e) => isTheme(e.target.value) && setTheme(e.target.value)}
+          >
+            {THEMES.map((t) => (
+              <option key={t.value} value={t.value}>
+                Theme: {t.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </header>
 
       <main>
         <p className="sr-only" role="status">
           {status === "ready" && isNarrowed ? `${visiblePins.length} pins match.` : ""}
         </p>
 
-        {freeze && status === "ready" && <p className="freeze-banner">{FREEZE_MESSAGES[freeze]}</p>}
+        {freeze && status === "ready" && (
+          <div className="board-note">
+            <p>{FREEZE_MESSAGES[freeze]}</p>
+          </div>
+        )}
 
         {(status === "error" || status === "frozen") && (
           <div className="status-panel" role="alert">
@@ -303,27 +337,24 @@ export const App: React.FC = () => {
           </div>
         )}
 
+        {status === "ready" && pins.length === 0 && (
+          <div className="board-note">
+            <p>Nothing pinned yet. These examples make way as real pins arrive.</p>
+            {!freeze && (
+              <button type="button" className="primary-btn" onClick={startPin}>
+                Pin the first thing
+              </button>
+            )}
+          </div>
+        )}
+
         {status === "ready" && visiblePins.length === 0 && (
           <div className="status-panel">
-            {isNarrowed ? (
-              <>
-                <h2>Nothing here matches.</h2>
-                <p>Try something else{hasMore ? ", or load more pins below" : ""}.</p>
-                <button type="button" className="primary-btn" onClick={clearAll}>
-                  Show everything
-                </button>
-              </>
-            ) : (
-              <>
-                <h2>The wall is empty.</h2>
-                <p>Got a good screenshot, or something you made?</p>
-                {!freeze && (
-                  <button type="button" className="primary-btn" onClick={startPin}>
-                    Pin the first thing
-                  </button>
-                )}
-              </>
-            )}
+            <h2>Nothing here matches.</h2>
+            <p>Try something else{hasMore ? ", or load more pins below" : ""}.</p>
+            <button type="button" className="primary-btn" onClick={clearAll}>
+              Show everything
+            </button>
           </div>
         )}
 
@@ -334,8 +365,8 @@ export const App: React.FC = () => {
                 key={pin.id}
                 pin={pin}
                 isLiked={myLikes.has(pin.id)}
-                canRemove={isAdmin || (uid !== null && pin.ownerId === uid)}
-                canReport={uid !== null && pin.ownerId !== uid}
+                canRemove={pin.source !== "example" && (isAdmin || (uid !== null && pin.ownerId === uid))}
+                canReport={pin.source !== "example" && uid !== null && pin.ownerId !== uid}
                 reportCount={reports.get(pin.id) ?? 0}
                 onLike={handleLike}
                 onView={setViewing}
@@ -348,7 +379,7 @@ export const App: React.FC = () => {
 
         {status === "ready" && hasMore && (
           <div className="load-more">
-            <button type="button" onClick={() => setPageCount((n) => n + PAGE_SIZE)}>
+            <button type="button" className="secondary-btn" onClick={() => setPageCount((n) => n + PAGE_SIZE)}>
               Load more
             </button>
           </div>
@@ -359,12 +390,15 @@ export const App: React.FC = () => {
         {notice}
       </div>
 
-      <button className="fab-help" onClick={() => setDialog("help")} aria-label="About Cork">
-        ?
-      </button>
-      <button className="fab" onClick={startPin} aria-label="Pin something" disabled={status === "frozen"}>
-        +
-      </button>
+      <footer className="site-footer">
+        <div>
+          <p>Anyone can look around. Pinning is by invite.</p>
+          <button type="button" onClick={() => setDialog("help")}>
+            About Cork
+          </button>
+          <a href="https://github.com/zeqlous/Cork">Source on GitHub</a>
+        </div>
+      </footer>
 
       {dialog === "pin" && member && <PinModal author={member} onClose={() => setDialog(null)} />}
       {dialog === "account" && (
@@ -376,7 +410,20 @@ export const App: React.FC = () => {
       )}
       <HelpModal isOpen={dialog === "help"} onClose={() => setDialog(null)} />
       <Modal isOpen={viewing !== null} onClose={() => setViewing(null)} title={viewing?.title ?? ""} wide>
-        {viewing && <PinImage pin={viewing} width={1600} />}
+        {viewing && (
+          <>
+            <PinImage pin={viewing} width={1600} />
+            <div className="view-details">
+              {viewing.caption && <p>{viewing.caption}</p>}
+              <p className="meta-info">
+                {creditLine(viewing)}
+                {viewing.source === "example"
+                  ? ". Example pin."
+                  : `. Pinned by ${viewing.username}, ${formatDate(viewing.createdAt)}.`}
+              </p>
+            </div>
+          </>
+        )}
       </Modal>
     </>
   );

@@ -43,7 +43,9 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       </button>
     )}
     <span className="filter-summary">
-      Showing {resultCount} of {loadedCount} loaded
+      {resultCount === loadedCount
+        ? `${loadedCount} ${loadedCount === 1 ? "pin" : "pins"}`
+        : `${resultCount} of ${loadedCount} pins`}
     </span>
   </div>
 );

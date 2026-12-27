@@ -17,6 +17,8 @@
     "test:rules": "npx --yes firebase-tools@16 emulators:exec --only firestore --project demo-cork \"vitest run --config vitest.rules.config.ts\""
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^6.0.1",
+    "@fontsource-variable/figtree": "^6.0.0",
     "firebase": "^13.5.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"

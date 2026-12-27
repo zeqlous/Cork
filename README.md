@@ -7,7 +7,7 @@ A live corkboard where friends pin game screenshots, art they made, and other th
 
 **Live demo:** https://zeqlous.github.io/Cork/
 
-![The Cork wall with sample pins, in the Vintage Darkroom theme](public/screenshot.png)
+![The Cork wall with example pins, in the Corkboard theme](public/screenshot.png)
 
 ## Features
 
@@ -17,7 +17,8 @@ A live corkboard where friends pin game screenshots, art they made, and other th
 - **Credit built in.** Every pin says whether it's the member's own work, or who made it.
 - **Likes and reports.** One like per member per pin. Reports go only to the site owner.
 - **Freezes itself.** The board stops taking pins when it is full, and stays viewable. See [Freezing](#freezing).
-- **Three themes.** Vintage Darkroom, Cyber Polaroid, and Classic Metallic, applied before first paint.
+- **Six themes.** Corkboard, Green Felt, Linen, Vintage Darkroom, Cyber Pegboard, and Classic Metallic. Each is a board material with its own paper and pins, applied before first paint.
+- **Example pins.** A quiet board is topped up to eight pins with labeled examples. Each real pin replaces one, and nothing is written to the database.
 - **Accessible.** Dialogs trap and restore focus, cards flip by keyboard, errors are announced, and motion is reduced when the OS asks for it.
 
 ## Tech stack
@@ -124,4 +125,4 @@ Remove pins on the site rather than in the console, so the picture is deleted an
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) for the code. The example pictures have [public domain or CC0](src/assets/examples/README.md), and the icons are from the public domain [System UIcons](https://github.com/CoreyGinnivan/system-uicons) set.

@@ -8,7 +8,7 @@
       name="description"
       content="A live corkboard for sharing game screenshots, art people made, and other cool things. Look around freely, or join with an invite to pin your own."
     />
-    <meta name="theme-color" content="#1a1816" />
+    <meta name="theme-color" content="#35241a" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
     <meta property="og:type" content="website" />
@@ -29,11 +29,10 @@
       // Apply the saved theme before first paint so there's no flash of the default theme.
       // Keep in sync with src/lib/theme.ts.
       try {
-        var t = localStorage.getItem("cork_theme");
-        if (t === null) t = "theme-darkroom"; // first visit: default to the dark theme
-        if (t === "theme-cyber" || t === "theme-darkroom") document.body.classList.add(t);
+        var t = localStorage.getItem("cork_theme") || "theme-corkboard";
+        if (/^theme-(corkboard|felt|linen|darkroom|cyber)$/.test(t)) document.body.classList.add(t);
       } catch (e) {
-        document.body.classList.add("theme-darkroom");
+        document.body.classList.add("theme-corkboard");
       }
     </script>
     <noscript>Cork needs JavaScript enabled to load the board.</noscript>

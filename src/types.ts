@@ -11,8 +11,11 @@ export interface Pin {
   madeByMe: boolean;
   /** Who made it, when that isn't the person who pinned it. */
   credit: string;
-  /** "upload" pictures live in images/{id}; "link" pictures live at imageUrl. */
-  source: "upload" | "link";
+  /**
+   * "upload" pictures live in images/{id}; "link" pictures live at imageUrl.
+   * "example" pins are built into the site (lib/examplePins.ts) and never stored.
+   */
+  source: "upload" | "link" | "example";
   imageUrl: string | null;
   username: string;
   ownerId: string;
