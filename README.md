@@ -18,6 +18,7 @@ A live corkboard where friends pin game screenshots, art they made, and other th
 - **Likes and reports.** One like per member per pin. Reports go only to the site owner.
 - **Freezes itself.** The board stops taking pins when it is full, and stays viewable. See [Freezing](#freezing).
 - **Six themes.** Corkboard, Green Felt, Linen, Vintage Darkroom, Cyber Pegboard, and Classic Metallic. Each is a board material with its own paper and pins, applied before first paint.
+- **Shareable pins.** Every pin has its own link that opens it full size, even if it is too old to be loaded on the board yet.
 - **Example pins.** A quiet board is topped up to eight pins with labeled examples. Each real pin replaces one, and nothing is written to the database.
 - **Accessible.** Dialogs trap and restore focus, cards flip by keyboard, errors are announced, and motion is reduced when the OS asks for it.
 

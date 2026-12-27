@@ -32,9 +32,10 @@ npm run build       # typecheck + production build into dist/
 - `src/lib/shrinkImage.ts`: re-encodes uploads to at most 300 KB, which also strips EXIF.
 - `src/lib/*.ts`: pure, unit-tested logic (`filterAndSort`, `validatePin`, `format`, `device`).
 - `src/lib/theme.ts`: the theme list. Colors are custom properties in `src/style.css`; board textures are SVGs in `src/assets/textures/`. A new theme also needs its name in the inline script in `index.html`.
+- `src/lib/pinLink.ts`: `#pin=<id>` links. The address bar decides which pin is open at full size.
 - `src/lib/examplePins.ts`: built-in pins that fill a quiet board. Never stored in Firestore. Pictures must be public domain or CC0, never AI-generated, and listed in `src/assets/examples/README.md`. Icons come from System UIcons (public domain).
 - `src/utils/wordFilter.ts` + `blockedWords.ts`: client-side profanity check. UX only; it isn't enforced by the rules.
-- `src/components/`: `Card`, `PinImage`, `PinModal`, `AccountModal`, `FilterBar`, `HelpModal`, `Modal` (shared accessible dialog shell), `Icon`, `ErrorBoundary`.
+- `src/components/`: `Card`, `PinImage`, `PinModal`, `AccountModal`, `AskModal` (confirm and report), `FilterBar`, `HelpModal`, `Modal` (shared accessible dialog shell), `Icon`, `ErrorBoundary`.
 - `firestore.rules`: the real enforcement. Deploy with `firebase deploy --only firestore:rules`.
 - `tests/firestore.rules.test.ts`: tests for the rules.
 

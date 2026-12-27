@@ -73,6 +73,13 @@ export const subscribeToPins = (
     onUnreachable
   );
 
+/** Reads one pin, for links to pins that aren't loaded. Null if it was removed. */
+export const getPin = async (pinId: string): Promise<Pin | null> => {
+  const snap = await getDoc(doc(pins, pinId));
+  const data = snap.data();
+  return data ? normalizePin(snap.id, data) : null;
+};
+
 export interface Author {
   uid: string;
   username: string;

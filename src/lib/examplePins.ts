@@ -18,7 +18,7 @@ type Example = Pick<Pin, "title" | "caption" | "category" | "credit"> & {
 const EXAMPLES: Example[] = [
   {
     id: "tennis-for-two",
-    title: "Tennis for Two",
+    title: "Tennis on an oscilloscope",
     caption: "One of the first video games, built in 1958 and played on an oscilloscope.",
     category: "games",
     game: "Tennis for Two",

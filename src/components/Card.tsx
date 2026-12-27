@@ -16,7 +16,7 @@ interface CardProps {
   onLike: (pin: Pin, liked: boolean) => Promise<void>;
   onView: (pin: Pin) => void;
   onReport: (pin: Pin) => void;
-  onRemove: (pin: Pin) => Promise<void>;
+  onRemove: (pin: Pin) => void;
 }
 
 const categoryLabel = (pin: Pin) =>
@@ -107,8 +107,7 @@ export const Card: React.FC<CardProps> = React.memo(
                 <button
                   type="button"
                   className="danger"
-                  disabled={isBusy}
-                  onClick={() => run(() => onRemove(pin))}
+                  onClick={() => onRemove(pin)}
                 >
                   Remove
                 </button>

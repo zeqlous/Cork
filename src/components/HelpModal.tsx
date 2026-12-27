@@ -15,7 +15,8 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => (
     <ul className="help-list">
       <li>
         <strong>Look around:</strong> No account needed. Click a card to flip it for the caption
-        and credit, or open the picture full size.
+        and credit, or open the
+        picture full size, where you can also copy a link to share.
       </li>
       <li>
         <strong>Pin something:</strong> Press <strong>Pin something</strong>. You'll need an account, which

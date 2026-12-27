@@ -6,9 +6,11 @@ import { errorCode } from "./lib/errorCode";
 import { examplesFor } from "./lib/examplePins";
 import { NO_FILTERS, countActiveFilters, filterAndSort, type FilterState } from "./lib/filterAndSort";
 import { creditLine, formatDate } from "./lib/format";
+import { closePin, openPin, pinLink, subscribeToLinkedPin } from "./lib/pinLink";
 import {
   PAGE_SIZE,
   deletePin,
+  getPin,
   reportPin,
   setLiked,
   subscribeToMyLikes,
@@ -17,6 +19,7 @@ import {
 } from "./lib/pins";
 import { THEMES, applyTheme, isTheme, loadTheme, type Theme } from "./lib/theme";
 import { AccountModal } from "./components/AccountModal";
+import { AskModal } from "./components/AskModal";
 import { Card } from "./components/Card";
 import { FilterBar } from "./components/FilterBar";
 import { HelpModal } from "./components/HelpModal";
@@ -38,6 +41,15 @@ const FREEZE_MESSAGES: Record<Exclude<FreezeReason, null>, string> = {
   full: "The board is full, so it's frozen. You can still look around.",
   paused: "The board is frozen for now. You can still look around.",
 };
+
+const failureMessage = (err: unknown, fallback: string): string => {
+  console.error(fallback, err);
+  return errorCode(err) === "resource-exhausted"
+    ? "Cork is frozen for now. Please try again later."
+    : fallback;
+};
+
+const openLinked = (pin: Pin) => openPin(pin.id);
 
 const SKELETON_COUNT = 8;
 const NO_LIKES: ReadonlySet<string> = new Set();
@@ -63,7 +75,9 @@ export const App: React.FC = () => {
 
   const [dialog, setDialog] = useState<Dialog>(null);
   const [pinAfterSignIn, setPinAfterSignIn] = useState(false);
-  const [viewing, setViewing] = useState<Pin | null>(null);
+  const [asking, setAsking] = useState<{ action: "remove" | "report"; pin: Pin } | null>(null);
+  const [linkedId, setLinkedId] = useState<string | null>(null);
+  const [fetchedPin, setFetchedPin] = useState<Pin | null>(null);
   const [notice, setNotice] = useState("");
 
   const member = session.status === "member" ? session : null;
@@ -73,6 +87,7 @@ export const App: React.FC = () => {
   useEffect(() => applyTheme(theme), [theme]);
   useEffect(() => subscribeToSession(setSession), []);
   useEffect(() => subscribeToFreeze(setFreeze), []);
+  useEffect(() => subscribeToLinkedPin(setLinkedId), []);
 
   useEffect(() => {
     let stopped = false;
@@ -120,6 +135,37 @@ export const App: React.FC = () => {
     return () => clearTimeout(id);
   }, [notice]);
 
+  // The pin open at full size is the one in the address bar. A link can name a pin that
+  // hasn't been loaded yet, so those are fetched on their own.
+  const loadedPin = linkedId
+    ? [...pins, ...examplesFor(0)].find((p) => p.id === linkedId)
+    : undefined;
+  const viewing = linkedId
+    ? (loadedPin ?? (fetchedPin?.id === linkedId ? fetchedPin : null))
+    : null;
+  const mustFetch = linkedId !== null && !loadedPin && status === "ready";
+
+  useEffect(() => {
+    if (!mustFetch || !linkedId) return;
+    let cancelled = false;
+    const giveUp = (message: string) => {
+      setFetchedPin(null);
+      setNotice(message);
+      closePin();
+    };
+    getPin(linkedId).then(
+      (pin) => {
+        if (cancelled) return;
+        if (pin) setFetchedPin(pin);
+        else giveUp("That pin isn't on the board anymore.");
+      },
+      (err) => !cancelled && giveUp(failureMessage(err, "Couldn't open that pin. Please try again."))
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [mustFetch, linkedId]);
+
   // A quiet board is topped up with examples, always after the real pins.
   const examples = useMemo(
     () => (status === "ready" ? examplesFor(pins.length) : []),
@@ -144,55 +190,50 @@ export const App: React.FC = () => {
     else openAccount(true);
   };
 
-  const explainFailure = useCallback((err: unknown, fallback: string) => {
-    console.error(fallback, err);
-    setNotice(
-      errorCode(err) === "resource-exhausted"
-        ? "Cork is frozen for now. Please try again later."
-        : fallback
-    );
-  }, []);
-
   const handleLike = useCallback(
     async (pin: Pin, liked: boolean) => {
       if (!uid) return openAccount(false);
       try {
         await setLiked(pin.id, uid, liked);
       } catch (err) {
-        explainFailure(err, "Couldn't save that like. Please try again.");
+        setNotice(failureMessage(err, "Couldn't save that like. Please try again."));
       }
     },
-    [uid, openAccount, explainFailure]
+    [uid, openAccount]
   );
 
-  const handleRemove = useCallback(
-    async (pin: Pin) => {
-      if (!window.confirm(`Remove "${pin.title}" from the board?`)) return;
-      try {
-        await deletePin(pin);
-        setNotice("Pin removed.");
-      } catch (err) {
-        explainFailure(err, "Couldn't remove that pin. Please try again.");
-      }
-    },
-    [explainFailure]
-  );
+  const askRemove = useCallback((pin: Pin) => setAsking({ action: "remove", pin }), []);
+  const askReport = useCallback((pin: Pin) => setAsking({ action: "report", pin }), []);
 
-  const username = member?.username;
-  const handleReport = useCallback(
-    async (pin: Pin) => {
-      if (!uid || !username) return;
-      const reason = window.prompt(`Report "${pin.title}" to the site owner. What's wrong with it?`);
-      if (reason === null) return;
-      try {
-        await reportPin(pin.id, { uid, username }, reason);
-        setNotice("Thanks. The site owner will see your report.");
-      } catch (err) {
-        explainFailure(err, "Couldn't send that report. You may have reported this pin already.");
-      }
-    },
-    [uid, username, explainFailure]
-  );
+  const confirmRemove = async (pin: Pin): Promise<string | null> => {
+    try {
+      await deletePin(pin);
+      setNotice("Pin removed.");
+      return null;
+    } catch (err) {
+      return failureMessage(err, "Couldn't remove that pin. Please try again.");
+    }
+  };
+
+  const confirmReport = async (pin: Pin, reason: string): Promise<string | null> => {
+    if (!member) return "Please sign in to report a pin.";
+    try {
+      await reportPin(pin.id, member, reason);
+      setNotice("Thanks. The site owner will see your report.");
+      return null;
+    } catch (err) {
+      return failureMessage(err, "Couldn't send that report. You may have reported this pin already.");
+    }
+  };
+
+  const copyLink = async (pin: Pin) => {
+    try {
+      await navigator.clipboard.writeText(pinLink(pin.id));
+      setNotice("Link copied.");
+    } catch {
+      setNotice("Couldn't copy the link. You can copy it from the address bar.");
+    }
+  };
 
   const retry = () => {
     setStatus("loading");
@@ -369,9 +410,9 @@ export const App: React.FC = () => {
                 canReport={pin.source !== "example" && uid !== null && pin.ownerId !== uid}
                 reportCount={reports.get(pin.id) ?? 0}
                 onLike={handleLike}
-                onView={setViewing}
-                onReport={handleReport}
-                onRemove={handleRemove}
+                onView={openLinked}
+                onReport={askReport}
+                onRemove={askRemove}
               />
             ))}
           </div>
@@ -408,8 +449,27 @@ export const App: React.FC = () => {
           onDone={() => setDialog(pinAfterSignIn ? "pin" : null)}
         />
       )}
+      {asking?.action === "remove" && (
+        <AskModal
+          title="Remove this pin?"
+          message={`"${asking.pin.title}" will be taken off the board for everyone. This can't be undone.`}
+          confirmLabel="Remove pin"
+          onConfirm={() => confirmRemove(asking.pin)}
+          onClose={() => setAsking(null)}
+        />
+      )}
+      {asking?.action === "report" && (
+        <AskModal
+          title="Report this pin?"
+          message={`Your report about "${asking.pin.title}" goes only to the site owner.`}
+          confirmLabel="Send report"
+          reasonLabel="What's wrong with it? (optional)"
+          onConfirm={(reason) => confirmReport(asking.pin, reason)}
+          onClose={() => setAsking(null)}
+        />
+      )}
       <HelpModal isOpen={dialog === "help"} onClose={() => setDialog(null)} />
-      <Modal isOpen={viewing !== null} onClose={() => setViewing(null)} title={viewing?.title ?? ""} wide>
+      <Modal isOpen={viewing !== null} onClose={closePin} title={viewing?.title ?? ""} wide>
         {viewing && (
           <>
             <PinImage pin={viewing} width={1600} />
@@ -421,6 +481,11 @@ export const App: React.FC = () => {
                   ? ". Example pin."
                   : `. Pinned by ${viewing.username}, ${formatDate(viewing.createdAt)}.`}
               </p>
+              {viewing.source !== "example" && (
+                <button type="button" className="text-btn" onClick={() => void copyLink(viewing)}>
+                  <Icon name="link" /> Copy link
+                </button>
+              )}
             </div>
           </>
         )}

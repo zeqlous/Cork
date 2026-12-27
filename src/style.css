@@ -799,6 +799,34 @@ main {
 
 /* ---------- Dialogs ---------- */
 
+.ask-message {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.dialog-actions .secondary-btn {
+  border: 1px solid var(--field-line);
+  box-shadow: none;
+}
+
+.form-container .dialog-actions .primary-btn {
+  width: auto;
+  min-height: 40px;
+  margin: 0;
+}
+
+.dialog-actions .danger-btn {
+  background: var(--danger);
+  color: var(--surface);
+}
+
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -902,6 +930,9 @@ main {
 }
 
 .text-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   margin-top: 8px;
   padding: 6px 0;
   border: none;
