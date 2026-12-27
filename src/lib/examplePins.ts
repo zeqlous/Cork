@@ -1,12 +1,4 @@
 import type { Pin } from "../types";
-import blueMarble from "../assets/examples/blue-marble.webp";
-import greatWave from "../assets/examples/great-wave.webp";
-import jellyfish from "../assets/examples/jellyfish.webp";
-import pillars from "../assets/examples/pillars.webp";
-import starryNight from "../assets/examples/starry-night-rhone.webp";
-import suddenShower from "../assets/examples/sudden-shower.webp";
-import tennisForTwo from "../assets/examples/tennis-for-two.webp";
-import ultimaRatioRegum from "../assets/examples/ultima-ratio-regum.webp";
 
 type Example = Pick<Pin, "title" | "caption" | "category" | "credit"> & {
   id: string;
@@ -14,6 +6,8 @@ type Example = Pick<Pin, "title" | "caption" | "category" | "credit"> & {
   game?: string;
 };
 
+// Pictures are plain URLs, not imports: the dev server serves an imported picture as a
+// script, so an ad blocker that dislikes one filename would stop the whole app.
 // All public domain or CC0. Sources are listed in src/assets/examples/README.md.
 const EXAMPLES: Example[] = [
   {
@@ -23,7 +17,7 @@ const EXAMPLES: Example[] = [
     category: "games",
     game: "Tennis for Two",
     credit: "Brookhaven National Laboratory",
-    image: tennisForTwo,
+    image: new URL("../assets/examples/tennis-for-two.webp", import.meta.url).href,
   },
   {
     id: "great-wave",
@@ -31,7 +25,7 @@ const EXAMPLES: Example[] = [
     caption: "Woodblock print from around 1831. Look for Mount Fuji, tiny, in the dip of the wave.",
     category: "art",
     credit: "Katsushika Hokusai",
-    image: greatWave,
+    image: new URL("../assets/examples/great-wave.webp", import.meta.url).href,
   },
   {
     id: "pillars",
@@ -39,7 +33,7 @@ const EXAMPLES: Example[] = [
     caption: "Columns of gas and dust in the Eagle Nebula, seen in infrared by the Webb telescope.",
     category: "other",
     credit: "NASA, ESA, CSA, STScI",
-    image: pillars,
+    image: new URL("../assets/examples/pillars.webp", import.meta.url).href,
   },
   {
     id: "starry-night-rhone",
@@ -47,7 +41,7 @@ const EXAMPLES: Example[] = [
     caption: "Gaslights on the river at Arles, 1888. The more famous Starry Night came a year later.",
     category: "art",
     credit: "Vincent van Gogh",
-    image: starryNight,
+    image: new URL("../assets/examples/starry-night-rhone.webp", import.meta.url).href,
   },
   {
     id: "ultima-ratio-regum",
@@ -56,15 +50,15 @@ const EXAMPLES: Example[] = [
     category: "games",
     game: "Ultima Ratio Regum",
     credit: "Doctor 17",
-    image: ultimaRatioRegum,
+    image: new URL("../assets/examples/ultima-ratio-regum.webp", import.meta.url).href,
   },
   {
-    id: "jellyfish",
+    id: "discomedusae",
     title: "Discomedusae",
     caption: "Jellyfish drawn for Art Forms in Nature, 1904. Half biology, half ornament.",
     category: "art",
     credit: "Ernst Haeckel",
-    image: jellyfish,
+    image: new URL("../assets/examples/discomedusae.webp", import.meta.url).href,
   },
   {
     id: "blue-marble",
@@ -72,7 +66,7 @@ const EXAMPLES: Example[] = [
     caption: "The whole Earth, photographed on the way to the Moon in December 1972.",
     category: "other",
     credit: "NASA, Apollo 17 crew",
-    image: blueMarble,
+    image: new URL("../assets/examples/blue-marble.webp", import.meta.url).href,
   },
   {
     id: "sudden-shower",
@@ -80,7 +74,7 @@ const EXAMPLES: Example[] = [
     caption: "Woodblock print, 1857. Van Gogh liked it enough to paint his own copy.",
     category: "art",
     credit: "Utagawa Hiroshige",
-    image: suddenShower,
+    image: new URL("../assets/examples/sudden-shower.webp", import.meta.url).href,
   },
 ];
 
