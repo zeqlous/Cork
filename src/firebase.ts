@@ -1,12 +1,11 @@
 import { initializeApp } from "firebase/app";
 import {
   browserLocalPersistence,
+  connectAuthEmulator,
   indexedDBLocalPersistence,
   initializeAuth,
-  signInAnonymously,
-  type User,
 } from "firebase/auth";
-import { getFirestore, collection } from "firebase/firestore";
+import { connectFirestoreEmulator, getFirestore } from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -24,23 +23,8 @@ export const db = getFirestore(app);
 export const auth = initializeAuth(app, {
   persistence: [indexedDBLocalPersistence, browserLocalPersistence],
 });
-export const itemsCollection = collection(db, "items");
 
-let signInPromise: Promise<User> | null = null;
-
-/**
- * Returns the current user, signing in anonymously on first use.
- * Browsing never requires auth; only posting and deleting do, so sign-in is
- * deferred until it's actually needed. Concurrent callers share one request.
- */
-export const ensureSignedIn = async (): Promise<User> => {
-  await auth.authStateReady();
-  if (auth.currentUser) return auth.currentUser;
-
-  signInPromise ??= signInAnonymously(auth)
-    .then((cred) => cred.user)
-    .finally(() => {
-      signInPromise = null;
-    });
-  return signInPromise;
-};
+if (import.meta.env.VITE_USE_EMULATORS === "true") {
+  connectFirestoreEmulator(db, "127.0.0.1", 8080);
+  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+}

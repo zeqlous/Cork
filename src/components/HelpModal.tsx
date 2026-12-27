@@ -7,41 +7,47 @@ interface HelpModalProps {
 }
 
 export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => (
-  <Modal isOpen={isOpen} onClose={onClose} title="Board Guide & Tips">
+  <Modal isOpen={isOpen} onClose={onClose} title="About Cork">
+    <p className="form-note">
+      Cork is a shared wall for cool things: game screenshots, art people made, and anything else
+      worth a look.
+    </p>
     <ul className="help-list">
       <li>
-        <strong>Flip Polaroids:</strong> Click or tap any card to flip it over and read its
-        description and posting date.
+        <strong>Look around:</strong> No account needed. Click a card to flip it for the caption
+        and credit, or open the picture full size.
       </li>
       <li>
-        <strong>Create a Listing:</strong> Use the <strong>"+"</strong> button in the
-        bottom-right corner to pin your own item to the public board.
+        <strong>Pin something:</strong> Press <strong>+</strong>. You'll need an account, which
+        takes a username, a password, and an invite code from the site owner.
       </li>
       <li>
-        <strong>Remove a Listing:</strong> Posts you made on this browser show a
-        <strong> Remove</strong> button on their back side.
+        <strong>Pictures:</strong> Upload, drop, or paste one, or use a link. Uploads are shrunk in
+        your browser, which also removes hidden details such as photo location. Animations become
+        stills.
       </li>
       <li>
-        <strong>Search & Filters:</strong> Type in the search bar to match titles, descriptions,
-        and sellers. Open <strong>Filters</strong> to narrow by price range, listings with a photo,
-        or only your own listings.
+        <strong>Give credit:</strong> If someone else made it, say who.
       </li>
       <li>
-        <strong>Image Links:</strong> Paste a direct https:// image URL (Unsplash, Imgur, etc.).
-        If a link breaks, a placeholder is shown instead.
+        <strong>Remove or report:</strong> Both are on the back of a card. You can remove your own
+        pins, and only the site owner sees reports.
       </li>
       <li>
-        <strong>Themes:</strong> Use the dropdown in the top bar to switch themes. Your choice
-        is remembered.
+        <strong>Limits:</strong> One pin every 30 seconds. If the board fills up it freezes, and
+        you can still look around.
       </li>
       <li>
-        <strong>Fair use:</strong> To keep things tidy, each visitor can post once every 30
-        seconds.
+        <strong>What's recorded:</strong> Your username, and for each pin the time, your time zone,
+        and your device type (like "Windows"). Only the site owner can see the time zone and device.
+        Cork never asks for an email or phone number.
+      </li>
+      <li>
+        <strong>Passwords can't be reset,</strong> so keep yours somewhere safe.
       </li>
     </ul>
-
     <button type="button" className="primary-btn" onClick={onClose}>
-      Got It!
+      Got it
     </button>
   </Modal>
 );

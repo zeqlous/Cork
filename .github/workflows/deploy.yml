@@ -52,9 +52,35 @@ jobs:
         with:
           path: ./dist
 
+  rules:
+    name: Test security rules
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # The Firestore emulator runs on Java.
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test rules in the emulator
+        run: npm run test:rules
+
   deploy:
     name: Deploy to GitHub Pages
-    needs: check
+    needs: [check, rules]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

@@ -1,14 +1,295 @@
 rules_version = '2';
 
 // Cork security rules.
-// The client-side validation in src/lib/validatePost.ts mirrors these limits for UX,
-// but these rules are the actual enforcement: anything the browser skips is rejected here.
+// The client-side validation in src/lib mirrors these limits for UX, but these
+// rules are the actual enforcement: anything the browser skips is rejected here.
+//
+// Documents managed by the site owner in the Firebase console (clients can't write them):
+//   invites/{code}   the document ID is an invite code; the fields don't matter
+//   admins/{uid}     the document ID is an account ID that may remove any pin
+//   config/board     { frozen: true } makes the whole board read-only
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function signedIn() {
-      return request.auth != null;
+    // ---------- Accounts ----------
+
+    // Accounts use Firebase password sign-in with an internal address,
+    // <username>@users.cork.invalid. It is never shown and never receives mail.
+    function hasUsername() {
+      return request.auth != null
+        && request.auth.token.email.matches('^[a-z0-9_]{3,20}@users[.]cork[.]invalid$');
     }
+
+    function username() {
+      return request.auth.token.email.split('@')[0];
+    }
+
+    function memberPath() {
+      return /databases/$(database)/documents/members/$(request.auth.uid);
+    }
+
+    function isMember() {
+      return hasUsername() && exists(memberPath());
+    }
+
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // ---------- Freezing ----------
+
+    function boardPath() {
+      return /databases/$(database)/documents/config/board;
+    }
+
+    function statsPath() {
+      return /databases/$(database)/documents/stats/board;
+    }
+
+    function notFrozen() {
+      return !exists(boardPath()) || get(boardPath()).data.get('frozen', false) != true;
+    }
+
+    function uploadCount() {
+      return exists(statsPath()) ? get(statsPath()).data.uploads : 0;
+    }
+
+    // Keep 2500 in sync with MAX_UPLOADS in src/lib/board.ts.
+    function hasRoom() {
+      return uploadCount() < 2500;
+    }
+
+    // The upload counter must move by exactly `delta`, on behalf of this one pin.
+    function counterMoved(pinId, delta) {
+      let after = getAfter(statsPath()).data;
+      return after.uploads == uploadCount() + delta && after.lastPinId == pinId;
+    }
+
+    match /config/board {
+      allow get: if true;
+      allow write: if false;
+    }
+
+    match /stats/board {
+      function pinPath(id) {
+        return /databases/$(database)/documents/pins/$(id);
+      }
+      allow get: if true;
+      allow create, update: if hasUsername()
+        && request.resource.data.keys().hasOnly(['uploads', 'lastPinId'])
+        && request.resource.data.uploads is int
+        && request.resource.data.lastPinId is string
+        && ((request.resource.data.uploads == uploadCount() + 1
+              && !exists(pinPath(request.resource.data.lastPinId))
+              && getAfter(pinPath(request.resource.data.lastPinId)).data.source == 'upload')
+          || (request.resource.data.uploads == uploadCount() - 1
+              && get(pinPath(request.resource.data.lastPinId)).data.source == 'upload'
+              && !existsAfter(pinPath(request.resource.data.lastPinId))));
+      allow delete: if false;
+    }
+
+    // ---------- Membership ----------
+
+    match /invites/{code} {
+      // Checking one code is allowed; listing them is not.
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
+    match /members/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+
+      // Joining needs a valid invite code.
+      allow create: if hasUsername()
+        && request.auth.uid == uid
+        && notFrozen()
+        && request.resource.data.keys().hasOnly(['username', 'inviteCode', 'joinedAt'])
+        && request.resource.data.username == username()
+        && request.resource.data.joinedAt == request.time
+        && request.resource.data.inviteCode is string
+        && exists(/databases/$(database)/documents/invites/$(request.resource.data.inviteCode));
+
+      // Afterwards only the rate-limit stamp can change.
+      allow update: if hasUsername()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastPinAt', 'lastPinId'])
+        && request.resource.data.lastPinAt == request.time
+        && request.resource.data.lastPinId is string;
+
+      allow list, delete: if false;
+    }
+
+    // ---------- Pins ----------
+
+    match /pins/{pinId} {
+      function imagePath() {
+        return /databases/$(database)/documents/images/$(pinId);
+      }
+
+      function likePath() {
+        return /databases/$(database)/documents/likes/$(pinId + '_' + request.auth.uid);
+      }
+
+      // One pin per 30 seconds. Naming the pin in the member document also stops
+      // several pins from sharing a single stamp in one batch.
+      function rateLimitOk() {
+        let before = get(memberPath()).data;
+        let after = getAfter(memberPath()).data;
+        return after.lastPinAt == request.time
+          && after.lastPinId == pinId
+          && (!('lastPinAt' in before)
+              || request.time > before.lastPinAt + duration.value(30, 's'));
+      }
+
+      function validText(d) {
+        return d.title is string && d.title.size() >= 1 && d.title.size() <= 50
+          && d.caption is string && d.caption.size() <= 280
+          && d.category in ['games', 'art', 'other']
+          && d.game is string && d.game.size() <= 50
+          && (d.category == 'games' || d.game == '')
+          && d.madeByMe is bool
+          && d.credit is string && d.credit.size() <= 80
+          && (d.madeByMe ? d.credit == '' : d.credit.size() >= 1);
+      }
+
+      function validPicture(d) {
+        return (d.source == 'upload'
+              && d.imageUrl == null
+              && existsAfter(imagePath())
+              && counterMoved(pinId, 1))
+          || (d.source == 'link'
+              && d.imageUrl is string
+              && d.imageUrl.size() <= 500
+              && d.imageUrl.matches('^https://.+'));
+      }
+
+      allow read: if true;
+
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(
+             ['title', 'caption', 'category', 'game', 'madeByMe', 'credit', 'source',
+              'imageUrl', 'username', 'ownerId', 'timestamp', 'likes'])
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.username == username()
+        && request.resource.data.timestamp == request.time
+        && request.resource.data.likes == 0
+        && validText(request.resource.data)
+        && notFrozen()
+        && hasRoom()
+        && rateLimitOk()
+        && existsAfter(/databases/$(database)/documents/activity/$(pinId))
+        && validPicture(request.resource.data);
+
+      // Pins can't be edited. Only the like count moves, by one, together with
+      // the caller's own like document.
+      allow update: if isMember()
+        && notFrozen()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+        && ((request.resource.data.likes == resource.data.likes + 1
+              && !exists(likePath()) && existsAfter(likePath()))
+          || (request.resource.data.likes == resource.data.likes - 1
+              && exists(likePath()) && !existsAfter(likePath())));
+
+      // Removing works even while frozen, since that is how space is freed.
+      allow delete: if request.auth != null
+        && (resource.data.ownerId == request.auth.uid || isAdmin())
+        && (resource.data.source != 'upload'
+            || (!existsAfter(imagePath()) && counterMoved(pinId, -1)));
+    }
+
+    // Uploaded pictures live beside their pin so the board can load without them.
+    match /images/{pinId} {
+      function pinPath() {
+        return /databases/$(database)/documents/pins/$(pinId);
+      }
+
+      allow get: if true;
+      allow list: if false;
+
+      allow create: if hasUsername()
+        && request.resource.data.keys().hasOnly(['data', 'type'])
+        && request.resource.data.data is bytes
+        && request.resource.data.data.size() > 0
+        && request.resource.data.data.size() <= 307200
+        && request.resource.data.type in ['image/webp', 'image/jpeg']
+        && !exists(pinPath())
+        && getAfter(pinPath()).data.source == 'upload'
+        && getAfter(pinPath()).data.ownerId == request.auth.uid;
+
+      allow update: if false;
+
+      allow delete: if request.auth != null
+        && exists(pinPath())
+        && !existsAfter(pinPath());
+    }
+
+    // ---------- Likes and reports ----------
+
+    match /likes/{likeId} {
+      function likes(id) {
+        return get(/databases/$(database)/documents/pins/$(id)).data.likes;
+      }
+      function likesAfter(id) {
+        return getAfter(/databases/$(database)/documents/pins/$(id)).data.likes;
+      }
+
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['pinId', 'uid'])
+        && request.resource.data.uid == request.auth.uid
+        && likeId == request.resource.data.pinId + '_' + request.auth.uid
+        && likesAfter(request.resource.data.pinId) == likes(request.resource.data.pinId) + 1;
+
+      allow update: if false;
+
+      allow delete: if request.auth != null
+        && resource.data.uid == request.auth.uid
+        && likesAfter(resource.data.pinId) == likes(resource.data.pinId) - 1;
+    }
+
+    match /reports/{reportId} {
+      allow read: if isAdmin();
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['pinId', 'uid', 'username', 'reason', 'timestamp'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.username == username()
+        && reportId == request.resource.data.pinId + '_' + request.auth.uid
+        && exists(/databases/$(database)/documents/pins/$(request.resource.data.pinId))
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() <= 200
+        && request.resource.data.timestamp == request.time;
+      allow update, delete: if false;
+    }
+
+    // ---------- Activity log ----------
+
+    // Written with every pin and readable only in the Firebase console.
+    // Time zone and device are reported by the browser, so treat them as hints.
+    match /activity/{pinId} {
+      allow read: if false;
+      allow create: if hasUsername()
+        && request.resource.data.keys().hasOnly(['uid', 'username', 'timeZone', 'device', 'timestamp'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.username == username()
+        && request.resource.data.timeZone is string
+        && request.resource.data.timeZone.size() <= 64
+        && request.resource.data.device is string
+        && request.resource.data.device.size() <= 40
+        && request.resource.data.timestamp == request.time
+        && getAfter(/databases/$(database)/documents/pins/$(pinId)).data.ownerId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // ---------- Old listing board ----------
+    // Keeps the previous version of the site working until this one is live.
+    // After the release, replace everything below with nothing and redeploy.
 
     function isOptionalString(v, maxLen) {
       return v is string && v.size() <= maxLen;
@@ -18,9 +299,7 @@ service cloud.firestore {
       return v == null || (v is string && v.size() <= 500 && v.matches('^https://.+'));
     }
 
-    // Users may create at most one post per 30 seconds. Each post must be written
-    // in the same batch as an update to users/{uid}.lastPostAt = request.time.
-    function rateLimitOk(uid) {
+    function listingRateLimitOk(uid) {
       let userPath = /databases/$(database)/documents/users/$(uid);
       return getAfter(userPath).data.lastPostAt == request.time
         && (!exists(userPath)
@@ -30,7 +309,7 @@ service cloud.firestore {
     match /items/{itemId} {
       allow read: if true;
 
-      allow create: if signedIn()
+      allow create: if request.auth != null
         && request.resource.data.keys().hasOnly(
              ['title', 'price', 'description', 'seller', 'imageUrl', 'timestamp', 'ownerId'])
         && request.resource.data.keys().hasAll(
@@ -46,19 +325,17 @@ service cloud.firestore {
         && isValidImageUrl(request.resource.data.imageUrl)
         && request.resource.data.timestamp == request.time
         && request.resource.data.ownerId == request.auth.uid
-        && rateLimitOk(request.auth.uid);
+        && listingRateLimitOk(request.auth.uid);
 
       allow update: if false;
 
-      allow delete: if signedIn()
+      allow delete: if request.auth != null
         && resource.data.get('ownerId', null) == request.auth.uid;
     }
 
     match /users/{uid} {
-      // Private bookkeeping for rate limiting; only the owner can touch it,
-      // and only to stamp the current server time.
-      allow read: if signedIn() && request.auth.uid == uid;
-      allow create, update: if signedIn()
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
         && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['lastPostAt'])
         && request.resource.data.lastPostAt == request.time;

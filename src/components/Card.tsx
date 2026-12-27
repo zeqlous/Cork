@@ -1,109 +1,120 @@
-import React, { useState } from "react";
-import type { Post } from "../types";
-import { formatDate, formatPrice, proxiedImageUrl, withScheme } from "../lib/format";
+import React, { useRef, useState } from "react";
+import type { Pin } from "../types";
+import { formatDate } from "../lib/format";
+import { CATEGORIES } from "../lib/validatePin";
+import { PinImage } from "./PinImage";
 
 interface CardProps {
-  item: Post;
-  isOwner: boolean;
-  onDelete: (id: string) => Promise<void>;
+  pin: Pin;
+  isLiked: boolean;
+  /** Owner of the pin, or the site owner. */
+  canRemove: boolean;
+  canReport: boolean;
+  /** Only ever above zero for the site owner. */
+  reportCount: number;
+  onLike: (pin: Pin, liked: boolean) => Promise<void>;
+  onView: (pin: Pin) => void;
+  onReport: (pin: Pin) => void;
+  onRemove: (pin: Pin) => Promise<void>;
 }
 
-const FALLBACK_IMAGE =
-  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='225' viewBox='0 0 300 225'><rect width='100%' height='100%' fill='%232b2b2b'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='monospace' font-size='16'>NO IMAGE</text></svg>";
+const categoryLabel = (pin: Pin) =>
+  pin.game || CATEGORIES.find((c) => c.value === pin.category)?.label;
 
-const isTouch = typeof window !== "undefined" && window.matchMedia?.("(hover: none)").matches;
-const verb = isTouch ? "Tap" : "Click";
+export const Card: React.FC<CardProps> = React.memo(
+  ({ pin, isLiked, canRemove, canReport, reportCount, onLike, onView, onReport, onRemove }) => {
+    const [isFlipped, setIsFlipped] = useState(false);
+    const [isBusy, setIsBusy] = useState(false);
+    const frontFlip = useRef<HTMLButtonElement>(null);
+    const backFlip = useRef<HTMLButtonElement>(null);
 
-const CardImage: React.FC<{ url: string | null; title: string }> = ({ url, title }) => {
-  const raw = withScheme(url);
-  // Try the proxy first, then the original URL, then the placeholder.
-  const [attempt, setAttempt] = useState<0 | 1 | 2>(raw ? 0 : 2);
-  const [isLoaded, setIsLoaded] = useState(false);
-  const src = attempt === 0 && raw ? proxiedImageUrl(raw) : attempt === 1 && raw ? raw : FALLBACK_IMAGE;
+    // The hidden face is inert, so keyboard focus has to move to the visible one.
+    const flipWithButton = () => {
+      const target = isFlipped ? frontFlip : backFlip;
+      setIsFlipped(!isFlipped);
+      requestAnimationFrame(() => target.current?.focus({ preventScroll: true }));
+    };
 
-  return (
-    <div className="image-container">
-      <img
-        src={src}
-        alt={raw ? `Photo of ${title}` : ""}
-        loading="lazy"
-        decoding="async"
-        referrerPolicy="no-referrer"
-        className={isLoaded ? "loaded" : ""}
-        onLoad={() => setIsLoaded(true)}
-        onError={() => setAttempt((a) => (a < 2 ? ((a + 1) as 1 | 2) : 2))}
-      />
-    </div>
-  );
-};
+    const run = async (action: () => Promise<void>) => {
+      setIsBusy(true);
+      try {
+        await action();
+      } finally {
+        setIsBusy(false);
+      }
+    };
 
-export const Card: React.FC<CardProps> = React.memo(({ item, isOwner, onDelete }) => {
-  const [isFlipped, setIsFlipped] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const toggle = () => setIsFlipped((prev) => !prev);
-
-  const handleDelete = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!window.confirm(`Remove "${item.title}" from the board?`)) return;
-    setIsDeleting(true);
-    try {
-      await onDelete(item.id);
-    } catch {
-      setIsDeleting(false);
-    }
-  };
-
-  return (
-    <article
-      className={`card-container ${isFlipped ? "flipped" : ""}`}
-      onClick={toggle}
-      onKeyDown={(e) => {
-        if (e.target !== e.currentTarget) return;
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          toggle();
-        }
-      }}
-      role="button"
-      tabIndex={0}
-      aria-pressed={isFlipped}
-      aria-label={`${item.title}, ${formatPrice(item.price)}. ${isFlipped ? "Showing details" : "Press to show details"}.`}
-    >
-      <div className="card-inner">
-        <div className="card-face card-front" aria-hidden={isFlipped}>
-          <CardImage key={item.imageUrl ?? ""} url={item.imageUrl} title={item.title} />
-          <h3>{item.title}</h3>
-          <p className="price">{formatPrice(item.price)}</p>
-          <div className="seller">Seller: {item.seller}</div>
-          <span className="flip-hint">{verb} to flip ↺</span>
-        </div>
-
-        <div className="card-face card-back" aria-hidden={!isFlipped}>
-          <h3>{item.title}</h3>
-          <div className="description">
-            <p>{item.description || "No description provided."}</p>
-          </div>
-          <div className="meta-info">
-            <div>Seller: {item.seller}</div>
-            <span className="date">Posted: {formatDate(item.createdAt)}</span>
-            {isOwner && (
+    return (
+      <article
+        className={`card-container ${isFlipped ? "flipped" : ""}`}
+        aria-label={pin.title}
+        onClick={(e) => {
+          // Clicking anywhere flips, except on the card's own buttons.
+          if (!(e.target as HTMLElement).closest("button")) setIsFlipped((f) => !f);
+        }}
+      >
+        <div className="card-inner">
+          <div className="card-face card-front" inert={isFlipped}>
+            <PinImage pin={pin} />
+            <h3>{pin.title}</h3>
+            <p className="tag">{categoryLabel(pin)}</p>
+            {reportCount > 0 && <p className="report-flag">Reported: {reportCount}</p>}
+            <div className="card-footer">
+              <span className="pinned-by">{pin.username}</span>
               <button
                 type="button"
-                className="delete-btn"
-                onClick={handleDelete}
-                onKeyDown={(e) => e.stopPropagation()}
-                disabled={isDeleting}
-                tabIndex={isFlipped ? 0 : -1}
+                className="like-btn"
+                aria-pressed={isLiked}
+                aria-label={`Like ${pin.title}, ${pin.likes} so far`}
+                disabled={isBusy}
+                onClick={() => run(() => onLike(pin, !isLiked))}
               >
-                {isDeleting ? "Removing..." : "Remove listing"}
+                {isLiked ? "♥" : "♡"} {pin.likes}
               </button>
-            )}
-            <span className="flip-hint back-hint">{verb} to return ↺</span>
+              <button ref={frontFlip} type="button" className="flip-btn" onClick={flipWithButton}>
+                Flip<span className="sr-only"> {pin.title}</span> ↺
+              </button>
+            </div>
+          </div>
+
+          <div className="card-face card-back" inert={!isFlipped}>
+            <h3>{pin.title}</h3>
+            <div className="description">
+              <p>{pin.caption || "No caption."}</p>
+            </div>
+            <div className="meta-info">
+              <div>Pinned by {pin.username}</div>
+              <div>{pin.madeByMe ? "Their own work" : `Credit: ${pin.credit}`}</div>
+              <div>{formatDate(pin.createdAt)}</div>
+            </div>
+            <div className="card-actions">
+              <button type="button" onClick={() => onView(pin)}>
+                Full size
+              </button>
+              {canReport && (
+                <button type="button" onClick={() => onReport(pin)}>
+                  Report
+                </button>
+              )}
+              {canRemove && (
+                <button
+                  type="button"
+                  className="danger"
+                  disabled={isBusy}
+                  onClick={() => run(() => onRemove(pin))}
+                >
+                  Remove
+                </button>
+              )}
+              <button ref={backFlip} type="button" className="flip-btn" onClick={flipWithButton}>
+                Flip back ↺
+              </button>
+            </div>
           </div>
         </div>
-      </div>
-    </article>
-  );
-});
+      </article>
+    );
+  }
+);
 
 Card.displayName = "Card";

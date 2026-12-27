@@ -24,9 +24,9 @@
   --card-border: #7a7c7b;
   --card-shadow: #4a4b4a;
   --card-header-gradient: linear-gradient(90deg, #8a8c8b 0%, #c8cac9 100%);
-  --card-price-color: #1b5e20;
+  --accent: #1b5e20;
   --card-text: #333333;
-  --card-seller-text: #555555;
+  --muted-text: #555555;
   --card-divider: #aaaaaa;
   --card-img-filter: grayscale(20%);
 
@@ -58,9 +58,9 @@ body.theme-cyber {
   --card-border: #383c44;
   --card-shadow: #08090a;
   --card-header-gradient: linear-gradient(90deg, #383c44 0%, #2a2d34 100%);
-  --card-price-color: #00ff66;
+  --accent: #00ff66;
   --card-text: #cbd5e1;
-  --card-seller-text: #94a3b8;
+  --muted-text: #94a3b8;
   --card-divider: #383c44;
   --card-img-filter: grayscale(10%) contrast(105%);
   --modal-overlay-bg: rgba(0, 0, 0, 0.8);
@@ -87,9 +87,9 @@ body.theme-darkroom {
   --card-border: #443e38;
   --card-shadow: #0d0c0b;
   --card-header-gradient: linear-gradient(90deg, #443e38 0%, #332f2b 100%);
-  --card-price-color: #e5a95d;
+  --accent: #e5a95d;
   --card-text: #d6cecf;
-  --card-seller-text: #a69c8e;
+  --muted-text: #a69c8e;
   --card-divider: #443e38;
   --card-img-filter: sepia(30%) contrast(105%);
   --modal-overlay-bg: rgba(0, 0, 0, 0.82);
@@ -253,6 +253,7 @@ h1 {
 
 .form-container input,
 .form-container textarea,
+.form-container select,
 .form-container button {
   width: 100%;
   margin-bottom: 10px;
@@ -268,7 +269,7 @@ h1 {
   display: block;
   text-align: right;
   font-size: 0.7rem;
-  color: var(--card-seller-text);
+  color: var(--muted-text);
   margin-top: -6px;
   margin-bottom: 8px;
 }
@@ -331,6 +332,7 @@ h1 {
 .top-bar select:focus-visible,
 .form-container input:focus-visible,
 .form-container textarea:focus-visible,
+.form-container select:focus-visible,
 .form-container button:focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
@@ -409,32 +411,6 @@ h1 {
   text-overflow: ellipsis;
 }
 
-.card-front .price {
-  font-weight: bold;
-  color: var(--card-price-color);
-  font-size: 0.9rem;
-  margin-bottom: 4px;
-}
-
-.card-front .seller {
-  font-size: 0.75rem;
-  color: var(--card-seller-text);
-  margin-top: auto;
-  border-top: 1px dashed var(--card-divider);
-  padding-top: 6px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.flip-hint {
-  font-size: 0.65rem;
-  color: var(--card-seller-text);
-  text-align: right;
-  margin-top: 4px;
-  font-style: italic;
-}
-
 /* Card Back */
 .card-back {
   transform: rotateY(180deg);
@@ -465,7 +441,7 @@ h1 {
   padding-top: 8px;
   margin-top: 8px;
   font-size: 0.75rem;
-  color: var(--card-seller-text);
+  color: var(--muted-text);
 }
 
 .card-back .date {
@@ -507,31 +483,6 @@ h1 {
 
 .help-list li {
   margin-bottom: 8px;
-}
-
-/* Back-face hint sits under the meta block */
-.back-hint {
-  display: block;
-  margin-top: 6px;
-}
-
-/* Owner-only delete button on the back of a card */
-.delete-btn {
-  display: block;
-  margin-top: 8px;
-  padding: 4px 8px;
-  font-size: 0.7rem;
-  font-weight: bold;
-  text-transform: uppercase;
-  color: var(--error-color);
-  background: transparent;
-  border: 1px solid var(--error-color);
-  cursor: pointer;
-}
-
-.delete-btn:disabled {
-  opacity: 0.6;
-  cursor: progress;
 }
 
 /* Loading skeletons */
@@ -661,10 +612,6 @@ h1 {
     font-size: 0.8rem;
   }
 
-  .card-front .price {
-    font-size: 0.8rem;
-  }
-
   /* Shrink floating buttons slightly on mobile so they don't cover cards */
   .fab, .fab-help {
     width: 45px;
@@ -681,74 +628,41 @@ main {
   padding-bottom: 80px;
 }
 
-/* Live price preview inside the price field (issue #4) */
-.price-field {
-  position: relative;
+/* Header */
+.tagline {
+  text-align: center;
+  margin: -18px 0 20px;
+  font-size: 0.85rem;
+  color: var(--muted-text);
 }
 
-.price-field input {
-  padding-right: 130px;
-}
-
-.price-preview {
-  position: absolute;
-  top: 0;
-  right: 10px;
-  height: calc(100% - 10px); /* input has margin-bottom: 10px */
+/* Account area and filter chips */
+.account {
   display: flex;
   align-items: center;
-  font-size: 0.8rem;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.account-name {
+  font-size: 0.85rem;
   font-weight: bold;
-  color: var(--card-price-color);
-  pointer-events: none;
 }
 
-/* Image link preview (issue #1) */
-.image-preview {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: -4px 0 10px;
-  min-height: 24px;
-}
-
-.image-preview img {
-  width: 96px;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  border: 1px solid var(--card-border);
-  background: rgba(0, 0, 0, 0.08);
-  filter: var(--card-img-filter);
-  opacity: 0;
-  transition: opacity 0.2s ease-in-out;
-}
-
-.image-preview img.loaded {
-  opacity: 1;
-}
-
-.image-preview-status {
-  font-size: 0.75rem;
-  color: var(--card-seller-text);
-}
-
-/* Filter toggle + filter bar (issue #2) */
-.top-bar .filter-toggle {
-  flex: 0 0 auto;
-  min-height: 44px;
-  padding: 8px 14px;
+.chip {
+  min-height: 36px;
+  padding: 4px 12px;
   border: 2px solid var(--ui-border);
   background: var(--input-bg);
   color: var(--text-main);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-weight: bold;
   cursor: pointer;
 }
 
-.top-bar .filter-toggle[aria-expanded="true"],
-.top-bar .filter-toggle.active {
+.chip[aria-pressed="true"] {
   background: var(--fab-bg-gradient);
-  border-color: var(--card-price-color);
+  border-color: var(--accent);
 }
 
 .filter-bar {
@@ -756,79 +670,255 @@ main {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  padding: 8px 4px 2px;
-  border-top: 1px dashed var(--ui-border);
-  font-size: 0.8rem;
-  font-weight: bold;
-}
-
-.filter-price {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.top-bar .filter-bar input[type="text"] {
-  flex: 0 0 90px;
-  width: 90px;
-  min-height: 36px;
-  padding: 4px 6px;
-}
-
-.top-bar .filter-bar input[aria-invalid="true"] {
-  border-color: var(--error-color);
-}
-
-.filter-check {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-}
-
-.top-bar .filter-check input {
-  flex: 0 0 auto;
-  width: 16px;
-  height: 16px;
-  min-height: 0;
-  padding: 0;
-  margin: 0;
-  accent-color: var(--card-price-color);
+  gap: 8px;
 }
 
 .filter-summary {
   margin-left: auto;
-  font-weight: normal;
-  color: var(--card-seller-text);
+  font-size: 0.75rem;
+  color: var(--muted-text);
 }
 
-.filter-clear {
-  padding: 4px 10px;
-  border: 1px solid var(--ui-border);
+/* Card front */
+.card-front .tag {
+  margin: 0 0 4px;
+  font-size: 0.75rem;
+  font-weight: bold;
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.report-flag {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: bold;
+  color: var(--error-color);
+}
+
+.card-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px dashed var(--card-divider);
+}
+
+.pinned-by {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 0.75rem;
+  color: var(--muted-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-footer button,
+.card-actions button {
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 1px solid var(--card-border);
   background: transparent;
   color: var(--text-main);
   font-size: 0.75rem;
-  font-weight: bold;
-  text-transform: uppercase;
   cursor: pointer;
 }
 
+.card-footer .like-btn[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* Card back */
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.card-actions .danger {
+  color: var(--error-color);
+  border-color: var(--error-color);
+}
+
+.card-actions .flip-btn {
+  margin-left: auto;
+}
+
+.image-missing {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0.75rem;
+  color: var(--muted-text);
+}
+
+/* Full-size view */
+.form-container.wide {
+  width: 96%;
+  max-width: 1400px;
+}
+
+.wide .image-container {
+  aspect-ratio: auto;
+  height: 78vh;
+}
+
+.wide .image-container img {
+  object-fit: contain;
+}
+
+/* Forms */
+.form-container form > label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.8rem;
+  font-weight: bold;
+}
+
+.form-container .check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 12px;
+  cursor: pointer;
+}
+
+.form-container .check-row input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.form-note {
+  margin: 4px 0 10px;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.form-container .text-btn {
+  width: auto;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.form-container .drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 120px;
+  margin-bottom: 8px;
+  padding: 12px;
+  text-align: center;
+  border: 2px dashed var(--ui-border);
+  background: var(--input-bg);
+  cursor: pointer;
+}
+
+.drop-zone.dragging {
+  border-color: var(--accent);
+}
+
+.drop-zone:focus-within {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.drop-zone img,
+.link-preview {
+  max-width: 100%;
+  max-height: 200px;
+}
+
+/* Messages */
+.freeze-banner {
+  max-width: 1100px;
+  margin: 0 auto 12px;
+  padding: 10px;
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: bold;
+  border: 2px solid var(--accent);
+}
+
+.toast {
+  position: fixed;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(420px, calc(100vw - 150px));
+  padding: 10px 14px;
+  font-size: 0.85rem;
+  background: var(--ui-bg-gradient);
+  border: 2px solid var(--ui-border);
+  box-shadow: 3px 3px 0 var(--ui-shadow);
+  z-index: 1001;
+}
+
+.toast:empty {
+  display: none;
+}
+
+.fab:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 @media (max-width: 600px) {
-  .top-bar .filter-toggle {
-    flex: 1 1 100%;
-    min-height: 36px;
-    padding: 4px 6px;
+  .tagline {
+    margin: -8px 0 12px;
     font-size: 0.75rem;
   }
 
-  .top-bar .filter-bar input[type="text"] {
-    flex: 0 0 72px;
-    width: 72px;
+  .account {
+    margin-left: 0;
+  }
+
+  .filter-bar {
+    gap: 4px;
+  }
+
+  .chip {
+    padding: 4px 8px;
+    font-size: 0.75rem;
   }
 
   .filter-summary {
-    margin-left: 0;
     flex: 1 1 100%;
+  }
+
+  .card-footer {
+    flex-wrap: wrap;
+  }
+
+  .card-footer .pinned-by {
+    flex: 1 1 100%;
+  }
+
+  .card-container,
+  .card-skeleton {
+    min-height: 270px;
+  }
+}
+
+/* On phones the toolbar scrolls away instead of covering the pins */
+@media (max-width: 600px) {
+  .top-bar {
+    position: static;
+  }
+
+  .top-bar select {
+    flex: 1 1 40%;
   }
 }
