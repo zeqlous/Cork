@@ -1,6 +1,7 @@
-const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+import type { Pin } from "../types";
 
-export const formatPrice = (price: number): string => usd.format(price);
+export const creditLine = (pin: Pin): string =>
+  pin.madeByMe ? "Own work" : `Credit: ${pin.credit}`;
 
 export const formatDate = (millis: number | null): string => {
   if (millis == null) return "Just now";
@@ -19,12 +20,12 @@ export const withScheme = (url: string | null | undefined): string | null => {
 };
 
 /**
- * Routes images through the free weserv.nl proxy, which resizes to 500px and
- * converts to WebP. Users paste arbitrarily large originals; this makes them far
- * smaller and avoids mixed-content issues with http:// links.
+ * Linked pictures always load through the free weserv.nl proxy, which resizes them
+ * and converts to WebP. It also means the site hosting a picture never sees the IP
+ * addresses of people viewing the board, so there is deliberately no direct fallback.
  */
-export const proxiedImageUrl = (url: string): string =>
-  `https://images.weserv.nl/?url=${encodeURIComponent(url)}&w=500&output=webp&q=80`;
+export const proxiedImageUrl = (url: string, width = 500): string =>
+  `https://images.weserv.nl/?url=${encodeURIComponent(url)}&w=${width}&we&output=webp&q=80`;
 
 /** Like withScheme, but only returns URLs that are plausibly loadable https links. */
 export const previewableImageUrl = (url: string | null | undefined): string | null => {

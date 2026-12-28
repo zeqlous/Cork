@@ -1,142 +1,130 @@
-# Cork: Real-Time Community Board
+# Cork: a shared wall for cool things
 
 [![CI / Deploy](https://github.com/zeqlous/Cork/actions/workflows/deploy.yml/badge.svg)](https://github.com/zeqlous/Cork/actions/workflows/deploy.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-A real-time bulletin board where anyone can pin item listings as flippable polaroids. New posts appear live for every visitor. It's built with React 19, strict TypeScript, and Firebase.
+A live corkboard where friends pin game screenshots, art they made, and other things worth seeing. Anyone can look around. Pinning takes a username, a password, and an invite code. There is no email, no phone number, and no linked account.
 
 **Live demo:** https://zeqlous.github.io/Cork/
 
-![Cork board in the Cyber Polaroid theme](public/screenshot.png)
+![The Cork wall with example pins, in the Corkboard theme](public/screenshot.png)
 
 ## Features
 
-- **Real-time sync.** Listings stream in via a Firestore snapshot listener. A new post shows at the top immediately, using a locally estimated server timestamp, and everyone else sees it a moment later.
-- **Search, filter, and sort.** Search runs instantly in the browser across title, description, and seller. A filter bar narrows by price range, listings with a photo, or only your own listings. Listings can be sorted by newest, oldest, name, or price in either direction.
-- **Pagination.** The board loads the newest 24 listings, and "Load more" brings in the next 24, so reads stay bounded as the board grows.
-- **Your posts, your control.** Each visitor gets an anonymous identity, and posts made from your browser show a *Remove* button.
-- **Abuse protection.** Server-side security rules check every write, and each visitor can post at most once every 30 seconds. See [Security model](#security-model).
-- **Friendly posting form.** The price field shows the formatted amount as you type, up to $999,999,999.99, and pasting an image link shows a thumbnail so you can check it works before posting.
-- **Three themes.** Vintage Darkroom (the default, lit by a faint red safelight), Cyber Polaroid, and Classic Metallic. Your choice is remembered and applied before first paint, so the page doesn't flash.
-- **Accessible.** Modals close with Escape, trap focus, and return it afterwards. Form errors are announced to screen readers, focus rings show for keyboard users, cards flip with the keyboard, and animation is reduced when the OS asks for it.
-- **Polished states.** Skeleton loaders, empty and no-results messages, a retryable error banner, and an error boundary as a last resort.
+- **Open to view.** Visitors browse, search, filter, and open pictures full size without signing in. No account is created for them.
+- **Upload, paste, or link.** Drop in a file, paste a screenshot, or use a link. Uploads are shrunk in the browser to 300 KB or less, which also strips hidden data such as photo location.
+- **Live.** New pins, likes, and removals show up for everyone without a refresh.
+- **Credit built in.** Every pin says whether it's the member's own work, or who made it.
+- **Likes and reports.** One like per member per pin. Reports go only to the site owner.
+- **Freezes itself.** The board stops taking pins when it is full, and stays viewable. See [Freezing](#freezing).
+- **Six themes.** Corkboard, Green Felt, Linen, Vintage Darkroom, Cyber Pegboard, and Classic Metallic. Each is a board material with its own paper and pins, applied before first paint.
+- **Stays signed in.** Reloading or reopening the browser keeps you signed in until you sign out.
+- **Shareable pins.** Every pin has its own link that opens it full size, even if it is too old to be loaded on the board yet.
+- **Example pins.** A quiet board is topped up to sixteen pins with labeled examples. Each real pin replaces one, and nothing is written to the database.
+- **Accessible.** Dialogs trap and restore focus, cards flip by keyboard, errors are announced, and motion is reduced when the OS asks for it.
 
 ## Tech stack
 
 | Layer | Choice |
 |---|---|
-| UI | React 19, TypeScript (strict, `noUncheckedIndexedAccess`) |
-| Styling | Hand-written CSS with custom-property theming (Grid, Flexbox, 3D transforms) |
-| Data | Firebase Firestore (realtime listener) and Firebase Anonymous Auth |
-| Security | Firestore security rules (`firestore.rules`) |
-| Build | Vite 8 (Rolldown), with vendor and Firebase split into long-cached chunks |
-| Testing | Vitest, Testing Library, jsdom |
-| CI/CD | GitHub Actions runs lint, tests, typecheck, and build on every push and PR, then deploys `main` to GitHub Pages |
+| UI | React 19, TypeScript (strict) |
+| Styling | Hand-written CSS with custom-property theming |
+| Data and accounts | Firebase Firestore and Firebase password sign-in, on the free plan |
+| Security | Firestore security rules, tested in the emulator |
+| Build | Vite 8 |
+| Testing | Vitest, Testing Library, Firebase rules-unit-testing |
+| CI/CD | GitHub Actions, deploying `main` to GitHub Pages |
 
-## Architecture
+## How it works
 
-```
-src/
-├── firebase.ts            Firebase init + ensureSignedIn() (lazy anonymous sign-in)
-├── lib/
-│   ├── posts.ts           All Firestore access: subscribe, create (batched), delete, normalize
-│   ├── filterAndSort.ts   Pure search/sort logic
-│   ├── validatePost.ts    Form validation (mirrors firestore.rules limits)
-│   ├── format.ts          Price/date/URL formatting
-│   └── theme.ts           Theme persistence
-├── utils/wordFilter.ts    Client-side profanity check (UX only)
-└── components/            Card, Modal (shared a11y shell), PostModal, HelpModal, ErrorBoundary
-```
+| Collection | Holds | Who can read it |
+|---|---|---|
+| `pins` | Title, caption, category, credit, username, like count | Everyone |
+| `images` | Uploaded pictures, one per pin, loaded as cards scroll into view | Everyone |
+| `likes` | One document per member per pin | The member who liked |
+| `members` | Username, invite code used, last pin time | That member |
+| `reports` | Reports about pins | The site owner |
+| `activity` | Who pinned what, when, time zone, device type | Firebase console only |
+| `invites`, `admins`, `config` | Set by the site owner in the console | See `firestore.rules` |
 
-- **Components never call Firestore directly.** Everything goes through `lib/posts.ts`, and that module is the only place mocked in tests.
-- **Reads are realtime and bounded.** `subscribeToPosts(count)` listens to `orderBy(timestamp desc) limit(count)`. "Load more" re-subscribes with a larger limit, which keeps every loaded post live (new posts and removals) through a single listener.
-- **Old data keeps working.** Older documents stored price as a string (`"$15.00"`) and have no owner. `normalizePost` converts every document into a well-typed `Post`, so the UI never handles raw Firestore data.
-- **Images are proxied** through [images.weserv.nl](https://images.weserv.nl), which resizes them to 500 px WebP. If the proxy fails, the card falls back to the original URL, then to a placeholder.
+- **Usernames without email.** Firebase's password sign-in needs an email address, so each username is stored as `name@users.cork.invalid`. The `.invalid` ending is reserved and can never receive mail.
+- **Pictures in Firestore.** Firebase's file storage needs a paid plan. Pictures small enough for a Firestore document avoid that, and browsers cache them to save quota.
+- **Linked pictures** load only through the [images.weserv.nl](https://images.weserv.nl) proxy, so the sites hosting them never see visitors' IP addresses.
 
-## Security model
+## Security and privacy
 
-Firebase web config values are public by design, since they ship in the JS bundle. Access is controlled by [`firestore.rules`](firestore.rules):
+Firebase web config values are public by design. Access is controlled by [`firestore.rules`](firestore.rules), which enforces:
 
-- **Anyone can read** listings.
-- **Creating a listing requires signing in.** Every visitor is signed in silently and anonymously the first time they post. The document must contain exactly the expected fields with the right types and lengths. The price must be between $0 and $999,999,999.99, the image must be `https://` or null, the timestamp must equal the server time, and `ownerId` must match the caller.
-- **The rate limit is enforced on the server.** Each post must be written in the same batch as `users/{uid}.lastPostAt = request.time`, and the rules reject it if the previous post was less than 30 seconds ago.
-- **Listings can't be edited,** and only their owner can delete them.
-- The profanity filter and form validation run in the browser purely for fast feedback. They can be bypassed, which is why the rules exist.
+- Joining needs a valid invite code, and the name on a pin must match the signed-in account.
+- Pins have exactly the expected fields, types, and lengths. Pictures must be WebP or JPEG, up to 300 KB.
+- One pin per member every 30 seconds, and one like per member per pin.
+- Pins can't be edited. Only their owner or the site owner can remove them.
+- Every pin is saved together with its activity entry, or not at all.
 
-There's no rendering of user HTML. All user text goes through React's default escaping.
+**What is recorded:** username, and for each pin the time, time zone, and device type (such as "Windows"). Time zone and device come from the browser, so they can be faked. Cork doesn't record IP addresses. The help dialog tells members all of this.
+
+The profanity filter runs in the browser for quick feedback and can be bypassed.
+
+## Freezing
+
+- **Full:** at 2,500 uploaded pictures (about 750 MB of the free 1 GB) new pins stop. Removing pins reopens the board.
+- **By hand:** set `frozen` to `true` in `config/board`. Everything becomes read-only except removing pins.
+- **Free allowance used up:** Firebase stops answering until the limit resets, and visitors see "Cork is frozen for now". With no billing account attached there is nothing to charge, so **keep the project on the Spark (free) plan**.
 
 ## Local setup
 
-**Prerequisites:** Node.js 20+ and a Firebase project.
+Needs Node.js 22+ and Java 25+ (for the Firebase emulators).
 
 ```bash
 git clone https://github.com/zeqlous/Cork.git
 cd Cork
 npm install
-cp .env.example .env.local   # then fill in your Firebase web config
-npm run dev
+npm run emulators   # in one terminal
+npm run dev:local   # in another
 ```
 
-### Firebase project setup (one-time)
+This uses local emulators only. To create an account you need an invite code in the emulator:
 
-1. **Create a web app.** In the [Firebase console](https://console.firebase.google.com/), open your project and go to **Project settings** (the gear icon) → **General** → **Your apps** → **Add app** → **Web**. Copy the config values into `.env.local`.
-2. **Create Firestore.** Go to **Build** → **Firestore Database** → **Create database**.
-3. **Enable Anonymous sign-in.** Go to **Build** → **Authentication** → **Get started** (if shown) → **Sign-in method** → **Anonymous** → **Enable** → **Save**.
-4. **Deploy the security rules.** Install the Firebase CLI first.
-   ```bash
-   npm install -g firebase-tools
-   firebase login
-   cp .firebaserc.example .firebaserc   # then set your project ID
-   firebase deploy --only firestore:rules
-   ```
-   Alternatively, paste the contents of `firestore.rules` into **Firestore Database** → **Rules** in the console and click **Publish**.
-5. **For deployment,** add the six `VITE_FIREBASE_*` values as repository secrets under **Settings** → **Secrets and variables** → **Actions**, and set **Settings** → **Pages** → **Source** to **GitHub Actions**.
+```bash
+curl -X PATCH -H "Authorization: Bearer owner" -H "Content-Type: application/json" -d '{"fields":{}}' \
+  "http://127.0.0.1:8080/v1/projects/demo-cork/databases/(default)/documents/invites/friends-2026"
+```
+
+To run against a real project instead, copy `.env.example` to `.env.local`, fill it in, and use `npm run dev`.
+
+## Firebase setup (one time)
+
+In the [Firebase console](https://console.firebase.google.com/):
+
+1. **Web app.** **Project settings** (gear icon) → **General** → **Your apps** → **Add app** → **Web**. Copy the config into `.env.local`.
+2. **Firestore.** **Build** → **Firestore Database** → **Create database**.
+3. **Password sign-in.** **Build** → **Authentication** → **Sign-in method** → **Email/Password** → turn on the first switch only (not "Email link") → **Save**.
+4. **Rules.** **Firestore Database** → **Rules**, paste in `firestore.rules`, **Publish**. Or run `firebase deploy --only firestore:rules`.
+5. **Invite code.** **Firestore Database** → **Data** → **Start collection** → collection ID `invites`. For **Document ID**, type the code itself: lowercase letters, numbers, and dashes, 4 to 40 characters. Pick something hard to guess. Add any field, such as `note`, and save. Delete the document to retire the code.
+6. **Make yourself the site owner.** Create your account on the site, then copy its **User UID** from **Authentication** → **Users**. In Firestore, start a collection called `admins` with that UID as the document ID and any field. Reload the site and every card has a **Remove** button.
+7. **Deployment.** Add the six `VITE_FIREBASE_*` values as repository secrets under **Settings** → **Secrets and variables** → **Actions**, and set **Settings** → **Pages** → **Source** to **GitHub Actions**.
+
+Remove pins on the site rather than in the console, so the picture is deleted and the upload counter stays right.
 
 ## Scripts
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Start the Vite dev server |
-| `npm test` | Run the Vitest suite once (`npm run test:watch` to watch) |
-| `npm run lint` | ESLint |
-| `npm run typecheck` | Strict TypeScript check |
+| `npm run dev` | Dev server against the project in `.env.local` |
+| `npm run emulators` | Local Firebase Auth and Firestore |
+| `npm run dev:local` | Dev server against the emulators |
+| `npm test` | Unit and component tests |
+| `npm run test:rules` | Security rules tests in the emulator |
+| `npm run lint` / `npm run typecheck` | ESLint / strict TypeScript check |
 | `npm run build` | Typecheck and production build into `dist/` |
 
-## Tests
+## Known limits
 
-Unit and component tests cover the logic most likely to regress:
-
-- **Profanity filter:** leetspeak, symbols, multi-word phrases, and false-positive guards such as "Scunthorpe", "Bosch", and "jerry can".
-- **Search, filters, and sort:** every sort mode, price bounds, photo and "my listings" filters, pending posts, and immutability.
-- **Validation:** trimming, price bounds, URL scheme handling, and profanity in every field.
-- **Document normalization:** legacy string prices and malformed documents.
-- **`PostModal`:** dialog accessibility, field errors, input masking, the live price preview, image link previews, a successful submit, the rate-limit message, and Escape to close.
-
-## Build output
-
-From `npm run build` (Vite 8):
-
-| Chunk | Gzipped |
-|---|---|
-| App code + styles | ~20 kB |
-| React vendor | ~68 kB |
-| Firebase (Firestore + Auth) | ~167 kB |
-
-The Firebase chunk is split out so it stays cached between deploys. Auth is set up with `initializeAuth` rather than `getAuth`, which leaves the unused popup and redirect sign-in code out of the bundle.
-
-## Known limitations and scaling up
-
-Cork is a demo, sized for a handful of friendly visitors. Here's what would change if it had to serve something like 100,000 users:
-
-- **Posting limits.** The 30-second rate limit stops bursts, but not one person posting all day. A real board would cap posts per account per day, or make browsing free and posting paid or verified.
-- **Real accounts.** Anonymous identities live in one browser, and clearing site data loses them. Sign-in with email or Google would let people manage their listings from any device and make bans meaningful.
-- **Reporting and moderation.** A "Report" button that writes to a moderation queue, plus admin tools to hide posts and block users.
-- **Server-side content filtering.** The word filter runs in the browser and can be bypassed. At scale, text and images would be checked in a Cloud Function (or a moderation API) before a post becomes visible.
-- **Images.** Listings link to images hosted elsewhere, which can break or change. Uploads to Cloud Storage, with size limits and image moderation, would fix both.
-- **Search.** Search and filters run over the loaded posts only. A large board would need server-side queries and composite indexes, or a search service such as Algolia or Typesense.
-- **Translation.** Listings appear in whatever language they were written in. Automatic translation would help a multilingual audience.
-- **Cost.** "Load more" re-reads the visible page each time. Cursor-based pages and caching would reduce Firestore reads at high traffic.
+- **Lost passwords can't be reset,** because there is no email to send a link to.
+- **Moderation is by hand.** Nothing checks pictures automatically.
+- **Animated GIFs become stills** when uploaded.
+- **Search and filters** cover the pins loaded so far, not the whole wall.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) for the code. The example pictures have [public domain or CC0](src/assets/examples/README.md), and the icons are from the public domain [System UIcons](https://github.com/CoreyGinnivan/system-uicons) set.

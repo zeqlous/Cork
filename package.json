@@ -1,8 +1,8 @@
 {
   "name": "cork",
   "private": true,
-  "version": "1.0.0",
-  "description": "Real-time community bulletin board built with React, TypeScript, and Firebase.",
+  "version": "2.0.0",
+  "description": "A live corkboard for sharing game screenshots, art, and other cool things. Built with React, TypeScript, and Firebase.",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,15 +11,21 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "dev:local": "vite --mode emulator",
+    "emulators": "npx --yes firebase-tools@16 emulators:start --project demo-cork",
+    "test:rules": "npx --yes firebase-tools@16 emulators:exec --only firestore --project demo-cork \"vitest run --config vitest.rules.config.ts\""
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^6.0.1",
+    "@fontsource-variable/figtree": "^6.0.0",
     "firebase": "^13.5.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",

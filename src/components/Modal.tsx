@@ -1,10 +1,13 @@
 import React, { useEffect, useId, useRef } from "react";
+import { Icon } from "./Icon";
 
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   title: string;
   children: React.ReactNode;
+  /** Uses most of the screen, for viewing pictures. */
+  wide?: boolean;
 }
 
 const FOCUSABLE =
@@ -14,7 +17,7 @@ const FOCUSABLE =
  * Accessible dialog shell: closes on Escape or backdrop click, traps Tab focus
  * inside, locks page scroll, and returns focus to the opener when closed.
  */
-export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
+export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, wide = false }) => {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -76,7 +79,7 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }
     >
       <div
         ref={panelRef}
-        className="form-container"
+        className={`form-container ${wide ? "wide" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -84,7 +87,7 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }
         <div className="modal-header">
           <h2 id={titleId}>{title}</h2>
           <button type="button" className="close-btn" onClick={onClose} aria-label="Close">
-            &times;
+            <Icon name="cross" />
           </button>
         </div>
         {children}

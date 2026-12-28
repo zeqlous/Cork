@@ -1,25 +1,38 @@
-/** A listing as rendered by the app, normalized from a Firestore document. */
-export interface Post {
+export type Category = "games" | "art" | "other";
+
+/** A pin as rendered by the app, normalized from a Firestore document. */
+export interface Pin {
   id: string;
   title: string;
-  /** Price in USD. Legacy documents stored a string like "$15.00"; see normalizePost. */
-  price: number;
-  description: string;
-  seller: string;
+  caption: string;
+  category: Category;
+  /** Name of the game, for game pins. Empty otherwise. */
+  game: string;
+  madeByMe: boolean;
+  /** Who made it, when that isn't the person who pinned it. */
+  credit: string;
+  /**
+   * "upload" pictures live in images/{id}; "link" pictures live at imageUrl.
+   * "example" pins are built into the site (lib/examplePins.ts) and never stored.
+   */
+  source: "upload" | "link" | "example";
   imageUrl: string | null;
-  /** Epoch milliseconds. Pending server timestamps are estimated locally. */
+  username: string;
+  ownerId: string;
+  /** Epoch milliseconds. */
   createdAt: number | null;
-  /** Anonymous-auth UID of the author. Absent on posts created before auth was added. */
-  ownerId: string | null;
+  likes: number;
 }
 
-/** Fields a user fills in to create a post. */
-export interface PostInput {
+/** Text fields a member fills in to create a pin. */
+export interface PinInput {
   title: string;
-  price: string;
-  description: string;
-  seller: string;
+  caption: string;
+  category: Category;
+  game: string;
+  madeByMe: boolean;
+  credit: string;
   imageUrl: string;
 }
 
-export type SortOption = "newest" | "oldest" | "title" | "priceAsc" | "priceDesc";
+export type SortOption = "newest" | "oldest" | "mostLiked";
