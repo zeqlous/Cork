@@ -11,17 +11,17 @@ A live corkboard where friends pin game screenshots, art they made, and other th
 
 ## Features
 
-- **Open to view.** Visitors browse, search, filter, and open pictures full size without signing in. No account is created for them.
+- **Open to view.** Visitors browse, search, filter, open pictures full size, and share links without signing in. No account is created for them.
 - **Upload, paste, or link.** Drop in a file, paste a screenshot, or use a link. Uploads are shrunk in the browser to 300 KB or less, which also strips hidden data such as photo location.
 - **Live.** New pins, likes, and removals show up for everyone without a refresh.
 - **Credit built in.** Every pin says whether it's the member's own work, or who made it.
 - **Likes and reports.** One like per member per pin. Reports go only to the site owner.
 - **Freezes itself.** The board stops taking pins when it is full, and stays viewable. See [Freezing](#freezing).
 - **Six themes.** Corkboard, Green Felt, Linen, Vintage Darkroom, Cyber Pegboard, and Classic Metallic. Each is a board material with its own paper and pins, applied before first paint.
-- **Stays signed in.** Reloading or reopening the browser keeps you signed in until you sign out.
+- **Stays signed in.** Reloading or reopening the browser keeps you signed in until you sign out, so sign out on shared computers.
 - **Shareable pins.** Every pin has its own link that opens it full size, even if it is too old to be loaded on the board yet.
 - **Example pins.** A quiet board is topped up to sixteen pins with labeled examples. Each real pin replaces one, and nothing is written to the database.
-- **Accessible.** Dialogs trap and restore focus, cards flip by keyboard, errors are announced, and motion is reduced when the OS asks for it.
+- **Accessible.** Dialogs trap and restore focus, cards and drop-downs work from the keyboard, errors are announced, and motion is reduced when the OS asks for it.
 
 ## Tech stack
 
@@ -31,6 +31,7 @@ A live corkboard where friends pin game screenshots, art they made, and other th
 | Styling | Hand-written CSS with custom-property theming |
 | Data and accounts | Firebase Firestore and Firebase password sign-in, on the free plan |
 | Security | Firestore security rules, tested in the emulator |
+| Fonts | Bricolage Grotesque and Figtree, served from the site itself |
 | Build | Vite 8 |
 | Testing | Vitest, Testing Library, Firebase rules-unit-testing |
 | CI/CD | GitHub Actions, deploying `main` to GitHub Pages |
@@ -49,6 +50,8 @@ A live corkboard where friends pin game screenshots, art they made, and other th
 
 - **Usernames without email.** Firebase's password sign-in needs an email address, so each username is stored as `name@users.cork.invalid`. The `.invalid` ending is reserved and can never receive mail.
 - **Pictures in Firestore.** Firebase's file storage needs a paid plan. Pictures small enough for a Firestore document avoid that, and browsers cache them to save quota.
+- **Pin links** look like `/Cork/#pin=<id>`. The address bar decides which pin is open, so Back closes it and no server routing is needed.
+- **Signing in** is remembered by Firebase. The page also remembers the last username, so it can show you as signed in before the database answers. That is display only: the rules check every write.
 - **Linked pictures** load only through the [images.weserv.nl](https://images.weserv.nl) proxy, so the sites hosting them never see visitors' IP addresses.
 
 ## Security and privacy
@@ -101,8 +104,10 @@ In the [Firebase console](https://console.firebase.google.com/):
 3. **Password sign-in.** **Build** → **Authentication** → **Sign-in method** → **Email/Password** → turn on the first switch only (not "Email link") → **Save**.
 4. **Rules.** **Firestore Database** → **Rules**, paste in `firestore.rules`, **Publish**. Or run `firebase deploy --only firestore:rules`.
 5. **Invite code.** **Firestore Database** → **Data** → **Start collection** → collection ID `invites`. For **Document ID**, type the code itself: lowercase letters, numbers, and dashes, 4 to 40 characters. Pick something hard to guess. Add any field, such as `note`, and save. Delete the document to retire the code.
-6. **Make yourself the site owner.** Create your account on the site, then copy its **User UID** from **Authentication** → **Users**. In Firestore, start a collection called `admins` with that UID as the document ID and any field. Reload the site and every card has a **Remove** button.
+6. **Make yourself the site owner.** Create your account on the site, then copy its **User UID** from **Authentication** → **Users**. In Firestore, start a collection called `admins` with that UID as the document ID and any field. Reload the site and the back of every card, apart from the examples, has a **Remove** button.
 7. **Deployment.** Add the six `VITE_FIREBASE_*` values as repository secrets under **Settings** → **Secrets and variables** → **Actions**, and set **Settings** → **Pages** → **Source** to **GitHub Actions**.
+
+Merging to `main` deploys the site but not the rules. If `firestore.rules` changed, repeat step 4.
 
 Remove pins on the site rather than in the console, so the picture is deleted and the upload counter stays right.
 
@@ -127,4 +132,4 @@ Remove pins on the site rather than in the console, so the picture is deleted an
 
 ## License
 
-[MIT](LICENSE) for the code. The example pictures have [public domain or CC0](src/assets/examples/README.md), and the icons are from the public domain [System UIcons](https://github.com/CoreyGinnivan/system-uicons) set.
+[MIT](LICENSE) for the code. The example pictures and the site icon's pushpin are [public domain or CC0](src/assets/examples/README.md). The other icons are from [System UIcons](https://github.com/CoreyGinnivan/system-uicons) (public domain), and the fonts are under the SIL Open Font License.
